@@ -1,152 +1,177 @@
 # -*- coding: utf-8 -*-
-"""
-系统托盘管理模块
-负责托盘图标显示、右键菜单交互、下次提醒时间 Tooltip 动态更新以及开机自启快捷切换
-"""
-from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
+"""系统托盘：图标、右键菜单、动态 Tooltip 与气泡通知。"""
+from __future__ import annotations
+
+from typing import Optional
+
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction
-from PyQt6.QtCore import QObject, pyqtSignal, QTimer
-from app.ui.assets import create_app_icon
+from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
+
 from app.autostart import is_autostart_enabled, set_autostart
+from app.config import ConfigStore
+from app.i18n import tr
+from app.ui.assets import create_tray_icon
+from app.version import __version__
+
 
 class TrayManager(QObject):
-    """托盘图标与交互管理"""
+    """托盘图标与菜单。"""
+
     open_settings_requested = pyqtSignal()
-    test_popup_requested = pyqtSignal()
-    toggle_pet_requested = pyqtSignal(bool)
+    preview_requested = pyqtSignal()
+    widget_toggled = pyqtSignal(bool)
+    pause_toggled = pyqtSignal(bool)
+    link_toggled = pyqtSignal(bool)
     exit_requested = pyqtSignal()
 
-    def __init__(self, config_manager, scheduler, parent=None):
+    def __init__(self, config: ConfigStore, scheduler, link_manager=None, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
-        self.config_mgr = config_manager
-        self.scheduler = scheduler
+        self._cfg = config
+        self._scheduler = scheduler
+        self._link = link_manager
 
-        self.tray_icon = QSystemTrayIcon(parent)
-        self.tray_icon.setIcon(create_app_icon(32))
+        self.icon = QSystemTrayIcon(parent)
+        self.icon.setIcon(create_tray_icon("idle"))
+        self.icon.activated.connect(self._on_activated)
 
-        # 定时更新 Tooltip (每 30 秒更新一次下次提醒时间状态)
-        self.tooltip_timer = QTimer(self)
-        self.tooltip_timer.timeout.connect(self.update_tooltip)
-        self.tooltip_timer.start(30000)
+        self._timer = QTimer(self)
+        self._timer.setInterval(20000)
+        self._timer.timeout.connect(self.update_tooltip)
+        self._timer.start()
 
-        self._init_menu()
+        self._build_menu()
         self.update_tooltip()
 
-        # 托盘点击事件：左键单双击打开设置
-        self.tray_icon.activated.connect(self._on_tray_activated)
+    # ------------------------------------------------------------------ #
+    def _build_menu(self) -> None:
+        menu = QMenu()
 
-    def show(self):
-        self.tray_icon.show()
+        self.action_settings = QAction(tr("tray_open"), menu)
+        self.action_settings.triggered.connect(self.open_settings_requested.emit)
+        menu.addAction(self.action_settings)
 
-    def update_tooltip(self):
-        """动态更新托盘鼠标悬浮提示"""
-        desc = self.scheduler.get_next_reminder_desc()
-        self.tray_icon.setToolTip(f"下班提醒助手\n{desc}")
+        self.action_preview = QAction(tr("tray_preview"), menu)
+        self.action_preview.triggered.connect(self.preview_requested.emit)
+        menu.addAction(self.action_preview)
 
-    def show_message(self, title: str, message: str):
-        """显示系统气泡通知"""
-        self.tray_icon.showMessage(title, message, QSystemTrayIcon.MessageIcon.Information, 3000)
+        menu.addSeparator()
 
-    def _init_menu(self):
-        """初始化托盘右键菜单"""
-        self.menu = QMenu()
+        self.action_widget = QAction(tr("tray_widget"), menu)
+        self.action_widget.setCheckable(True)
+        self.action_widget.setChecked(bool(self._cfg.get("widget.enabled", True)))
+        self.action_widget.triggered.connect(self._on_widget_toggled)
+        menu.addAction(self.action_widget)
 
-        # 1. 打开设置
-        action_settings = QAction("打开设置中心", self.menu)
-        action_settings.triggered.connect(self.open_settings_requested.emit)
-        self.menu.addAction(action_settings)
-
-        # 2. 立即测试全屏弹窗
-        action_test = QAction("立即测试全屏提醒", self.menu)
-        action_test.triggered.connect(self.test_popup_requested.emit)
-        self.menu.addAction(action_test)
-
-        # 3. 桌面挂件开关
-        self.action_pet = QAction("显示桌面倒计时挂件", self.menu)
-        self.action_pet.setCheckable(True)
-        self.action_pet.setChecked(self.config_mgr.get("show_pet", True))
-        self.action_pet.triggered.connect(self._on_pet_toggled)
-        self.menu.addAction(self.action_pet)
-
-        self.menu.addSeparator()
-
-        # 4. 暂停/恢复提醒
-        self.action_pause = QAction("暂停今天提醒", self.menu)
+        self.action_pause = QAction(tr("tray_pause"), menu)
         self.action_pause.setCheckable(True)
-        self.action_pause.setChecked(False)
+        self.action_pause.setChecked(bool(self._cfg.get("reminder.paused", False)))
         self.action_pause.triggered.connect(self._on_pause_toggled)
-        self.menu.addAction(self.action_pause)
+        menu.addAction(self.action_pause)
 
-        # 5. 开机自启动
-        self.action_autostart = QAction("开机自启动", self.menu)
+        self.action_link = QAction(tr("tray_link"), menu)
+        self.action_link.setCheckable(True)
+        self.action_link.setChecked(bool(self._cfg.get("link.enabled", False)))
+        self.action_link.triggered.connect(self._on_link_toggled)
+        menu.addAction(self.action_link)
+
+        self.action_autostart = QAction(tr("tray_autostart"), menu)
         self.action_autostart.setCheckable(True)
         self.action_autostart.setChecked(is_autostart_enabled())
         self.action_autostart.triggered.connect(self._on_autostart_toggled)
-        self.menu.addAction(self.action_autostart)
+        menu.addAction(self.action_autostart)
 
-        self.menu.addSeparator()
+        menu.addSeparator()
 
-        # 5. 关于
-        action_about = QAction("关于软件", self.menu)
-        action_about.triggered.connect(self._show_about)
-        self.menu.addAction(action_about)
+        self.action_about = QAction(f"{tr('tray_about')}  v{__version__}", menu)
+        self.action_about.triggered.connect(self.open_settings_requested.emit)
+        menu.addAction(self.action_about)
 
-        # 6. 退出
-        action_exit = QAction("退出程序", self.menu)
-        action_exit.triggered.connect(self.exit_requested.emit)
-        self.menu.addAction(action_exit)
+        self.action_exit = QAction(tr("tray_exit"), menu)
+        self.action_exit.triggered.connect(self.exit_requested.emit)
+        menu.addAction(self.action_exit)
 
-        self.tray_icon.setContextMenu(self.menu)
+        self.menu = menu
+        self.icon.setContextMenu(menu)
 
-    def sync_autostart_checkbox(self):
-        """同步开机自启勾选状态"""
-        self.action_autostart.setChecked(is_autostart_enabled())
+    # ------------------------------------------------------------------ #
+    def show(self) -> None:
+        self.icon.show()
 
-    def sync_pet_checkbox(self):
-        """同步桌宠挂件勾选状态"""
-        self.action_pet.setChecked(self.config_mgr.get("show_pet", True))
+    def hide(self) -> None:
+        self.icon.hide()
 
-    def _on_pet_toggled(self, checked: bool):
-        self.config_mgr.set("show_pet", checked)
-        self.config_mgr.save()
-        self.toggle_pet_requested.emit(checked)
+    def update_tooltip(self) -> None:
+        try:
+            nxt = self._scheduler.next_description()
+        except Exception:  # noqa: BLE001
+            nxt = ""
+        extra = ""
+        if self._link is not None and self._link.state == "connected":
+            peer = self._link.peer or {}
+            extra = f"\n🔗 {peer.get('name', '')}"
+        self.icon.setToolTip(tr("tray_tooltip", next=nxt) + extra)
 
-    def _on_pause_toggled(self, checked: bool):
-        self.scheduler.set_paused(checked)
-        if checked:
-            self.action_pause.setText("恢复定时提醒")
-            self.show_message("下班提醒", "已临时暂停提醒")
-        else:
-            self.action_pause.setText("暂停今天提醒")
-            self.show_message("下班提醒", "已恢复定时提醒")
+    def notify(self, title: str, body: str = "", kind: str = "info") -> None:
+        icon = {
+            "info": QSystemTrayIcon.MessageIcon.Information,
+            "warning": QSystemTrayIcon.MessageIcon.Warning,
+            "error": QSystemTrayIcon.MessageIcon.Critical,
+        }.get(kind, QSystemTrayIcon.MessageIcon.Information)
+        self.icon.showMessage(title, body, icon, 3200)
+
+    def set_link_state(self, state: str) -> None:
+        self.icon.setIcon(create_tray_icon("active" if state == "connected" else "idle"))
         self.update_tooltip()
 
-    def _on_autostart_toggled(self, checked: bool):
-        success = set_autostart(checked)
-        if success:
-            self.config_mgr.set("autostart", checked)
-            self.config_mgr.save()
-            status_text = "已开启开机自启动" if checked else "已取消开机自启动"
-            self.show_message("自启动设置", status_text)
+    # ------------------------------------------------------------------ #
+    def sync_widget(self) -> None:
+        self.action_widget.setChecked(bool(self._cfg.get("widget.enabled", True)))
+
+    def sync_pause(self) -> None:
+        paused = bool(self._cfg.get("reminder.paused", False))
+        self.action_pause.setChecked(paused)
+        self.action_pause.setText(tr("tray_resume") if paused else tr("tray_pause"))
+
+    def sync_link(self) -> None:
+        self.action_link.setChecked(bool(self._cfg.get("link.enabled", False)))
+
+    def sync_autostart(self) -> None:
+        self.action_autostart.setChecked(is_autostart_enabled())
+
+    def sync_all(self) -> None:
+        self.sync_widget()
+        self.sync_pause()
+        self.sync_link()
+        self.sync_autostart()
+        self.update_tooltip()
+
+    # ------------------------------------------------------------------ #
+    def _on_widget_toggled(self, checked: bool) -> None:
+        self._cfg.set("widget.enabled", bool(checked))
+        self.widget_toggled.emit(bool(checked))
+
+    def _on_pause_toggled(self, checked: bool) -> None:
+        self._cfg.set("reminder.paused", bool(checked))
+        self.action_pause.setText(tr("tray_resume") if checked else tr("tray_pause"))
+        self.pause_toggled.emit(bool(checked))
+        self.update_tooltip()
+        self.notify(tr("app_name"), tr("reminder_paused") if checked else tr("reminder_working"))
+
+    def _on_link_toggled(self, checked: bool) -> None:
+        self._cfg.set("link.enabled", bool(checked))
+        self.link_toggled.emit(bool(checked))
+
+    def _on_autostart_toggled(self, checked: bool) -> None:
+        if set_autostart(bool(checked)):
+            self._cfg.set("system.autostart", bool(checked))
+            self.notify(tr("app_name"), tr("sys_autostart") + ("：ON" if checked else "：OFF"))
         else:
             self.action_autostart.setChecked(not checked)
 
-    def _on_tray_activated(self, reason):
-        # 双击或单击打开设置窗口
-        if reason in (QSystemTrayIcon.ActivationReason.DoubleClick, QSystemTrayIcon.ActivationReason.Trigger):
+    def _on_activated(self, reason) -> None:  # noqa: ANN001
+        if reason in (
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+            QSystemTrayIcon.ActivationReason.Trigger,
+        ):
             self.open_settings_requested.emit()
-
-    def _show_about(self):
-        QMessageBox.information(
-            None,
-            "关于 下班提醒助手",
-            "<h3>下班提醒助手 (Work-Off Reminder)</h3>"
-            "<p>专为职场人士打造的 Windows 下班全屏提醒工具。</p>"
-            "<ul>"
-            "<li><b>极低占用</b>：后台空闲状态 0% CPU，超轻内存消耗</li>"
-            "<li><b>视觉优雅</b>：全屏平滑淡入淡出动画，磨砂质感与实时大时钟</li>"
-            "<li><b>高度定制</b>：多时间点、工作日筛选、自定义标语、字体、色彩及壁纸</li>"
-            "<li><b>开箱即用</b>：开机自启、系统托盘常驻守护</li>"
-            "</ul>"
-            "<p style='color: #64748B;'>祝您每天工作顺利，准时下班！</p>"
-        )

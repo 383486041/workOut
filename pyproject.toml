@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "workout"
+version = "2.0.0"
+description = "WorkOut — 准时下班提醒 + 跨设备鼠标/键盘/剪贴板/文件拖拽协作（Windows 桌面应用）"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "workOut contributors" }]
+keywords = ["work-life-balance", "reminder", "kvm", "mouse-share", "file-transfer", "pyqt6", "windows", "desktop"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Desktop Environment",
+    "Topic :: Utilities",
+]
+dependencies = ["PyQt6>=6.5.0"]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pytest-timeout>=2.2",
+    "ruff>=0.5",
+]
+
+[project.urls]
+Homepage = "https://github.com/383486041/workOut"
+Repository = "https://github.com/383486041/workOut"
+Issues = "https://github.com/383486041/workOut/issues"
+Documentation = "https://383486041.github.io/workOut/"
+
+[project.scripts]
+workout = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+"app" = ["resources/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --timeout=180"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "slow: 压测/长时用例（默认包含，可用 -m 'not slow' 跳过）",
+    "gui: 需要 Qt 图形后端的用例",
+    "win: 仅 Windows 平台",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+exclude = ["docs", "build", "dist", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4"]
+# 说明：
+#   UP006/UP045/UP035 —— 保留 typing 别名，兼容 Python 3.9；
+#   UP009            —— 保留 `# -*- coding: utf-8 -*-`，Windows 下更直观；
+#   B008/B023        —— Qt 信号连接与循环内闭包是有意为之；
+#   E501             —— 行宽由 formatter 负责。
+ignore = ["E501", "B008", "B023", "UP006", "UP009", "UP035", "UP038", "UP045"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402", "F401"]
+"tools/*" = ["E402"]

@@ -1,201 +1,395 @@
 # -*- coding: utf-8 -*-
+"""提醒调度引擎。
+
+分成两层：
+* :class:`WorkSchedule` —— **纯逻辑**，无 Qt 依赖、无系统时间依赖（时间由参数传入），
+  可被单元测试 / 压测以「模拟时钟」方式快进校验；
+* :class:`ReminderScheduler` —— Qt 包装，负责定时器、贪睡、暂停与信号。
+
+调度策略：
+* 每秒轻量检查一次（只有几次整数比较），CPU 占用约等于 0；
+* 同一时间点每天只触发一次（按 ``YYYY-MM-DD HH:MM`` 去重）；
+* 允许 **补提醒**：若因系统休眠/卡顿错过了整分，只要在 ``GRACE_SECONDS`` 内仍会触发；
+* 非工作日、暂停状态、今天已全部过完等状态都有明确语义。
 """
-超轻量定时检测引擎
-仅在每秒对比整分整秒，内存与 CPU 消耗接近 0%，支持多时间点、工作日过滤与贪睡机制
-"""
-import datetime
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal
+from __future__ import annotations
+
+import datetime as _dt
+from dataclasses import dataclass
+from typing import Callable, List, Optional, Sequence, Set
+
+from app.config import normalize_times, normalize_workdays
+from app.i18n import tr, weekday_name
+
+GRACE_SECONDS = 120          # 错过整分后的补提醒宽限
+SCAN_DAYS = 14               # 向后扫描天数
+WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+
+
+def parse_hhmm(text: str) -> Optional[_dt.time]:
+    try:
+        hour, minute = str(text).split(":")
+        return _dt.time(int(hour), int(minute))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@dataclass(frozen=True)
+class DayStatus:
+    """某一时刻的「下班状态」快照。"""
+
+    phase: str                       # working | off_work | holiday | unset
+    target: Optional[_dt.datetime]   # 下一个提醒时间点（working 时有效）
+    target_label: str                # "18:00"
+    remaining_seconds: int           # 距离目标秒数（已过则为 0）
+    overtime_seconds: int            # 超过最后一个时间点的秒数
+    progress: float                  # 今日工时进度 0..1
+    countdown_text: str              # "01:23:45"
+    sub_text: str                    # 人类可读的补充说明
+
+    @property
+    def is_working(self) -> bool:
+        return self.phase == "working"
+
+
+def format_countdown(seconds: int) -> str:
+    seconds = max(0, int(seconds))
+    hours, rem = divmod(seconds, 3600)
+    minutes, secs = divmod(rem, 60)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+
+
+class WorkSchedule:
+    """纯逻辑的下班时间表。"""
+
+    def __init__(
+        self,
+        times: Sequence[str] = ("18:00",),
+        workdays: Sequence[int] = (0, 1, 2, 3, 4),
+        work_start: str = "09:00",
+    ) -> None:
+        self.times: List[str] = normalize_times(times)
+        self.workdays: List[int] = normalize_workdays(workdays)
+        self.work_start: str = work_start if parse_hhmm(work_start) else "09:00"
+
+    # ---- 基础查询 -------------------------------------------------------- #
+    def is_workday(self, moment: _dt.datetime) -> bool:
+        return moment.weekday() in self.workdays
+
+    def today_targets(self, moment: _dt.datetime) -> List[_dt.datetime]:
+        """今天所有提醒时间点（datetime 列表，已排序）。"""
+        out: List[_dt.datetime] = []
+        for text in self.times:
+            t = parse_hhmm(text)
+            if t is None:
+                continue
+            out.append(moment.replace(hour=t.hour, minute=t.minute, second=0, microsecond=0))
+        return sorted(out)
+
+    def match(self, moment: _dt.datetime) -> Optional[str]:
+        """若 ``moment`` 落在某个提醒时间点（同一分钟）且是工作日，返回该时间字符串。"""
+        if not self.is_workday(moment):
+            return None
+        current = moment.strftime("%H:%M")
+        return current if current in self.times else None
+
+    def next_occurrence(self, moment: _dt.datetime, *, scan_days: int = SCAN_DAYS) -> Optional[_dt.datetime]:
+        """从 ``moment`` 起（含）最近的一次提醒时间。"""
+        if not self.times or not self.workdays:
+            return None
+        for offset in range(scan_days + 1):
+            day = moment.date() + _dt.timedelta(days=offset)
+            if day.weekday() not in self.workdays:
+                continue
+            for text in self.times:
+                t = parse_hhmm(text)
+                if t is None:
+                    continue
+                candidate = _dt.datetime.combine(day, t)
+                if candidate >= moment.replace(second=0, microsecond=0):
+                    return candidate
+        return None
+
+    # ---- 状态快照 -------------------------------------------------------- #
+    def status(self, moment: _dt.datetime) -> DayStatus:
+        if not self.times:
+            return DayStatus("unset", None, "", 0, 0, 0.0, "--:--:--", tr("reminder_none"))
+
+        if not self.is_workday(moment):
+            return DayStatus("holiday", None, "", 0, 0, 1.0, tr("reminder_holiday"),
+                             tr("reminder_holiday_sub"))
+
+        targets = self.today_targets(moment)
+        upcoming = [t for t in targets if t > moment]
+        start_t = parse_hhmm(self.work_start) or _dt.time(9, 0)
+        work_start = moment.replace(hour=start_t.hour, minute=start_t.minute, second=0, microsecond=0)
+
+        if upcoming:
+            target = upcoming[0]
+            remaining = int((target - moment).total_seconds())
+            total = max(1.0, (target - work_start).total_seconds())
+            elapsed = (moment - work_start).total_seconds()
+            progress = max(0.0, min(1.0, elapsed / total))
+            hours, rem = divmod(remaining, 3600)
+            minutes = rem // 60
+            if hours > 0:
+                sub = f"{tr('reminder_remaining')} {hours}h {minutes:02d}m"
+            else:
+                sub = f"{tr('reminder_remaining')} {minutes}m {rem % 60:02d}s"
+            return DayStatus(
+                phase="working",
+                target=target,
+                target_label=target.strftime("%H:%M"),
+                remaining_seconds=remaining,
+                overtime_seconds=0,
+                progress=progress,
+                countdown_text=format_countdown(remaining),
+                sub_text=sub,
+            )
+
+        # 今天所有时间点都已过去
+        last = targets[-1]
+        overtime = max(0, int((moment - last).total_seconds()))
+        return DayStatus(
+            phase="off_work",
+            target=None,
+            target_label=last.strftime("%H:%M"),
+            remaining_seconds=0,
+            overtime_seconds=overtime,
+            progress=1.0,
+            countdown_text=tr("reminder_off_work"),
+            sub_text=tr("reminder_off_work_sub"),
+        )
+
+    # ---- 文案 ------------------------------------------------------------ #
+    def describe_next(self, moment: _dt.datetime) -> str:
+        nxt = self.next_occurrence(moment)
+        if nxt is None:
+            return tr("reminder_none")
+        delta_days = (nxt.date() - moment.date()).days
+        if delta_days == 0:
+            day_label = tr("today")
+        elif delta_days == 1:
+            day_label = tr("tomorrow")
+        else:
+            day_label = nxt.strftime("%m-%d")
+        return f"{day_label} ({weekday_name(nxt.weekday())}) {nxt.strftime('%H:%M')}"
+
+
+# --------------------------------------------------------------------------- #
+# Qt 包装
+# --------------------------------------------------------------------------- #
+try:  # pragma: no cover - 仅在缺少 PyQt6 的环境下走 fallback
+    from PyQt6.QtCore import QObject, QTimer, pyqtSignal
+
+    _QT_AVAILABLE = True
+except Exception:  # noqa: BLE001  # pragma: no cover
+    _QT_AVAILABLE = False
+
+    class QObject:  # type: ignore[no-redef]
+        def __init__(self, parent=None):  # noqa: D107
+            self._parent = parent
+
+    def pyqtSignal(*_args, **_kwargs):  # type: ignore[no-redef]
+        class _Sig:
+            def __init__(self):
+                self._subs: List[Callable] = []
+
+            def connect(self, cb):
+                self._subs.append(cb)
+
+            def emit(self, *args):
+                for cb in list(self._subs):
+                    cb(*args)
+
+        return _Sig()
+
+    class QTimer:  # type: ignore[no-redef]
+        def __init__(self, parent=None):
+            self._interval = 1000
+            self._cb = None
+            self._active = False
+
+        def setInterval(self, ms):
+            self._interval = ms
+
+        @property
+        def timeout(self):
+            class _T:
+                def __init__(self, outer):
+                    self.outer = outer
+
+                def connect(self, cb):
+                    self.outer._cb = cb
+
+            return _T(self)
+
+        def start(self, ms=None):
+            if ms is not None:
+                self._interval = ms
+            self._active = True
+
+        def stop(self):
+            self._active = False
+
+        def isActive(self):
+            return self._active
+
+        def _fire(self):
+            if self._cb:
+                self._cb()
+
 
 class ReminderScheduler(QObject):
-    """定时提醒调度器"""
-    trigger_reminder = pyqtSignal(str)  # 触发信号，附带时间说明（如 "18:00" 或 "稍后提醒"）
+    """带 Qt 信号的下班提醒调度器。"""
 
-    def __init__(self, config_manager, parent=None):
+    triggered = pyqtSignal(str)   # 参数：触发原因（时间点或 "snooze"）
+    tick = pyqtSignal()           # 每秒一次，供 UI 刷新
+
+    def __init__(
+        self,
+        config_store=None,
+        parent=None,
+        *,
+        now_fn: Optional[Callable[[], _dt.datetime]] = None,
+        interval_ms: int = 1000,
+    ) -> None:
         super().__init__(parent)
-        self.config_mgr = config_manager
-        
-        # 记录已触发的时间戳字符串，如 "2026-10-08 18:00"，防止同一分钟重复触发
-        self.last_triggered_key = None
-        
-        # 贪睡时间目标点 (datetime 对象)
-        self.snooze_target = None
+        self._cfg = config_store
+        self._now = now_fn or _dt.datetime.now
+        self._fired: Set[str] = set()
+        self._snooze_target: Optional[_dt.datetime] = None
+        self._paused = False
+        self._last_tick_second: Optional[int] = None
 
-        # 主定时器：1秒一次极轻量检查（仅两三个整型比较，CPU 0%）
-        self.timer = QTimer(self)
-        self.timer.setInterval(1000)
-        self.timer.timeout.connect(self._check_time)
-        self.is_paused = False
-
-    def start(self):
-        """启动调度器"""
-        self.timer.start()
-
-    def stop(self):
-        """停止调度器"""
-        self.timer.stop()
-
-    def set_paused(self, paused: bool):
-        """暂停/恢复提醒"""
-        self.is_paused = paused
-
-    def add_snooze(self, minutes: int):
-        """设置贪睡延迟"""
-        self.snooze_target = datetime.datetime.now() + datetime.timedelta(minutes=minutes)
-        print(f"[Scheduler] 已设置贪睡提醒，将在 {self.snooze_target.strftime('%H:%M:%S')} 再次提示")
-
-    def _check_time(self):
-        """秒级时间检测核心逻辑"""
-        if self.is_paused:
-            return
-
-        now = datetime.datetime.now()
-        current_minute_str = now.strftime("%Y-%m-%d %H:%M")
-        current_time_str = now.strftime("%H:%M")
-        weekday = now.weekday()  # 0: 周一 ... 6: 周日
-
-        # 1. 检查贪睡闹钟
-        if self.snooze_target is not None:
-            if now >= self.snooze_target:
-                self.snooze_target = None
-                self.last_triggered_key = current_minute_str
-                self.trigger_reminder.emit(f"稍后提醒 ({current_time_str})")
-                return
-
-        # 2. 检查工作日过滤
-        workdays = self.config_mgr.get("workdays", [0, 1, 2, 3, 4])
-        if weekday not in workdays:
-            return
-
-        # 3. 检查当前时间是否在设定的下班时间列表中
-        reminder_times = self.config_mgr.get("reminder_times", ["18:00"])
-        if current_time_str in reminder_times:
-            # 保证每分钟只触发一次
-            if self.last_triggered_key != current_minute_str:
-                self.last_triggered_key = current_minute_str
-                self.trigger_reminder.emit(f"下班时间 ({current_time_str})")
-
-    def get_next_reminder_desc(self) -> str:
-        """获取下一次提醒的时间文本描述（用于系统托盘 Tooltip）"""
-        if self.is_paused:
-            return "提醒已暂停"
-
-        now = datetime.datetime.now()
-        
-        # 如果有活跃的贪睡闹钟
-        if self.snooze_target and self.snooze_target > now:
-            diff_secs = int((self.snooze_target - now).total_seconds())
-            mins, secs = divmod(diff_secs, 60)
-            return f"稍后提醒：{self.snooze_target.strftime('%H:%M:%S')} (约{mins}分{secs}秒后)"
-
-        workdays = self.config_mgr.get("workdays", [0, 1, 2, 3, 4])
-        reminder_times = sorted(self.config_mgr.get("reminder_times", ["18:00"]))
-
-        if not workdays or not reminder_times:
-            return "未启用任何提醒时间"
-
-        # 向后扫描 14 天找到最近的下一次触发时间
-        for day_offset in range(14):
-            check_date = now.date() + datetime.timedelta(days=day_offset)
-            if check_date.weekday() in workdays:
-                for t_str in reminder_times:
-                    try:
-                        hour, minute = map(int, t_str.split(":"))
-                        candidate_dt = datetime.datetime(
-                            check_date.year, check_date.month, check_date.day, hour, minute, 0
-                        )
-                        if candidate_dt > now:
-                            day_label = "今天" if day_offset == 0 else ("明天" if day_offset == 1 else f"{check_date.strftime('%m-%d')}")
-                            weekday_names = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-                            w_name = weekday_names[check_date.weekday()]
-                            return f"下次下班提醒：{day_label} ({w_name}) {t_str}"
-                    except Exception:
-                        continue
-
-        return "暂无即将到来的提醒"
-
-    def get_pet_status(self) -> dict:
-        """计算桌宠当前展示状态与精确倒计时数据"""
-        now = datetime.datetime.now()
-        workdays = self.config_mgr.get("workdays", [0, 1, 2, 3, 4])
-        reminder_times = sorted(self.config_mgr.get("reminder_times", ["18:00"]))
-
-        # 1. 非工作日
-        if now.weekday() not in workdays:
-            return {
-                "status": "holiday",
-                "time_str": "今日休息",
-                "sub_text": "今日非工作日，享受假期",
-                "progress": 1.0,
-                "tip": "今天无需上班"
-            }
-
-        # 2. 未设置提醒时间
-        if not reminder_times:
-            return {
-                "status": "holiday",
-                "time_str": "未设时间",
-                "sub_text": "请在设置中添加提醒时间",
-                "progress": 0.0,
-                "tip": "未设定下班时间"
-            }
-
-        # 3. 寻找今天即将到来的最近提醒时间点
-        today_target = None
-        for t_str in reminder_times:
+        self._timer = QTimer(self)
+        self._timer.setInterval(interval_ms)
+        self._timer.timeout.connect(self._on_tick)
+        self._cached_schedule: Optional[WorkSchedule] = None
+        self._unsubscribe = None
+        if self._cfg is not None and hasattr(self._cfg, "subscribe"):
             try:
-                h, m = map(int, t_str.split(":"))
-                target_dt = datetime.datetime(now.year, now.month, now.day, h, m, 0)
-                if target_dt > now:
-                    today_target = (target_dt, t_str)
-                    break
-            except Exception:
-                continue
+                self._unsubscribe = self._cfg.subscribe(lambda *_args: self.reload())
+            except Exception:  # noqa: BLE001
+                self._unsubscribe = None
 
-        if today_target:
-            target_dt, t_str = today_target
-            diff_secs = max(0, int((target_dt - now).total_seconds()))
-            hours, remainder = divmod(diff_secs, 3600)
-            mins, secs = divmod(remainder, 60)
+    # ---- 生命周期 -------------------------------------------------------- #
+    def start(self) -> None:
+        self._timer.start()
 
-            # 进度估算（以早 9:00 或工作时长为基准）
-            work_start_dt = datetime.datetime(now.year, now.month, now.day, 9, 0, 0)
-            if target_dt > work_start_dt:
-                total_work_secs = (target_dt - work_start_dt).total_seconds()
-                elapsed_secs = (now - work_start_dt).total_seconds()
-                progress = max(0.0, min(1.0, elapsed_secs / total_work_secs))
+    def stop(self) -> None:
+        self._timer.stop()
+
+    @property
+    def is_paused(self) -> bool:
+        return self._paused
+
+    def set_paused(self, paused: bool) -> None:
+        self._paused = bool(paused)
+        if self._cfg is not None:
+            self._cfg.set("reminder.paused", self._paused)
+
+    # ---- 计划 ------------------------------------------------------------ #
+    def schedule(self) -> WorkSchedule:
+        if self._cached_schedule is None:
+            if self._cfg is None:
+                self._cached_schedule = WorkSchedule()
             else:
-                progress = 0.5
+                self._cached_schedule = WorkSchedule(
+                    self._cfg.get("reminder.times", ["18:00"]),
+                    self._cfg.get("reminder.workdays", [0, 1, 2, 3, 4]),
+                    self._cfg.get("reminder.work_start", "09:00"),
+                )
+        return self._cached_schedule
 
-            if hours > 0:
-                sub_text = f"还有 {hours}小时{mins}分"
-            else:
-                sub_text = f"还有 {mins}分{secs}秒"
+    def reload(self) -> None:
+        """配置变更后调用：清空缓存的计划表。"""
+        self._cached_schedule = None
 
-            if diff_secs <= 600:
-                tip = "快下班了，准备收拾工位"
-            elif diff_secs <= 3600:
-                tip = "最后冲刺，坚持就是胜利"
-            elif progress >= 0.75:
-                tip = "今日进度大半，继续加油"
-            elif progress >= 0.5:
-                tip = "下午好，保持专注"
-            else:
-                tip = "新的一天，活力满满"
+    # ---- 贪睡 ------------------------------------------------------------ #
+    def add_snooze(self, minutes: int) -> _dt.datetime:
+        minutes = max(1, min(240, int(minutes)))
+        self._snooze_target = self._now() + _dt.timedelta(minutes=minutes)
+        return self._snooze_target
 
-            return {
-                "status": "working",
-                "time_str": f"{hours:02d}:{mins:02d}:{secs:02d}",
-                "sub_text": sub_text,
-                "target_time": t_str,
-                "progress": progress,
-                "tip": tip
-            }
-        else:
-            # 今天时间已过
-            return {
-                "status": "off_work",
-                "time_str": "已下班",
-                "sub_text": "今天工作辛苦了，好好放松",
-                "progress": 1.0,
-                "tip": "已经下班啦，别加班了"
-            }
+    def cancel_snooze(self) -> None:
+        self._snooze_target = None
+
+    @property
+    def snooze_target(self) -> Optional[_dt.datetime]:
+        return self._snooze_target
+
+    # ---- 核心循环 -------------------------------------------------------- #
+    def _on_tick(self) -> None:
+        now = self._now()
+        self._prune_fired(now)
+        if not self._paused:
+            self._check(now)
+        try:
+            self.tick.emit()
+        except Exception:  # noqa: BLE001  # pragma: no cover
+            pass
+
+    def poll(self) -> Optional[str]:
+        """手动推进一次（测试/压测用）。返回触发原因或 None。"""
+        now = self._now()
+        self._prune_fired(now)
+        if self._paused:
+            return None
+        return self._check(now)
+
+    def _check(self, now: _dt.datetime) -> Optional[str]:
+        # 1) 贪睡优先
+        if self._snooze_target is not None and now >= self._snooze_target:
+            self._snooze_target = None
+            key = f"snooze:{now.strftime('%Y-%m-%d %H:%M:%S')}"
+            self._fired.add(key)
+            self.triggered.emit("snooze")
+            return "snooze"
+
+        plan = self.schedule()
+        if not plan.times or not plan.workdays:
+            return None
+        if not plan.is_workday(now):
+            return None
+
+        # 2) 当前分钟命中
+        label = plan.match(now)
+        if label:
+            key = f"{now.strftime('%Y-%m-%d')} {label}"
+            if key not in self._fired:
+                self._fired.add(key)
+                self.triggered.emit(label)
+                return label
+
+        # 3) 补提醒：最近一个已过时间点仍在宽限期内
+        for target in reversed(plan.today_targets(now)):
+            if target <= now:
+                delta = (now - target).total_seconds()
+                if 0 < delta <= GRACE_SECONDS:
+                    key = f"{target.strftime('%Y-%m-%d %H:%M')}"
+                    if key not in self._fired:
+                        self._fired.add(key)
+                        self.triggered.emit(target.strftime("%H:%M"))
+                        return target.strftime("%H:%M")
+                break
+        return None
+
+    def _prune_fired(self, now: _dt.datetime) -> None:
+        if len(self._fired) < 64:
+            return
+        cutoff = (now - _dt.timedelta(days=3)).strftime("%Y-%m-%d")
+        self._fired = {k for k in self._fired if k.split(" ")[0] >= cutoff or k.startswith("snooze:")}
+
+    # ---- 对外查询 -------------------------------------------------------- #
+    def status(self, now: Optional[_dt.datetime] = None) -> DayStatus:
+        return self.schedule().status(now or self._now())
+
+    def next_description(self, now: Optional[_dt.datetime] = None) -> str:
+        moment = now or self._now()
+        if self._paused:
+            return tr("reminder_paused")
+        if self._snooze_target and self._snooze_target > moment:
+            left = int((self._snooze_target - moment).total_seconds())
+            return f"{tr('reminder_snooze')} {self._snooze_target.strftime('%H:%M:%S')} ({left}s)"
+        return self.schedule().describe_next(moment)

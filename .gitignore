@@ -1,37 +1,48 @@
-# Byte-compiled / optimized / DLL files
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
 .Python
+*.so
 
-# Virtual environments
+# 虚拟环境
+.venv/
 venv/
 env/
 ENV/
-.venv/
 
-# PyInstaller build artifacts & compiled binaries
+# 测试与缓存
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+
+# 打包产物
 build/
 dist/
+*.egg-info/
 *.manifest
 *.spec.bak
 *.exe
 
-# User runtime configuration (auto-generated on first run)
+# 运行时用户数据（首次运行自动生成，不入库）
 config.json
+config.json.bak
+weather.json
+logs/
+*.log
 
-# Scratch and analysis temp logs
-files_info.txt
-file_analysis.txt
+# 压测临时产物
+.tmp/
+out/
+bench_out/
 
-# Editor and IDE configurations
+# 编辑器 / 系统
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# Windows system files
 Thumbs.db
 ehthumbs.db
 Desktop.ini

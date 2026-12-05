@@ -1,5 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller 打包配置：生成免安装的 WorkOut.exe。
 
+用法::
+
+    pip install pyinstaller
+    pyinstaller build.spec --noconfirm
+"""
 
 a = Analysis(
     ['main.py'],
@@ -10,7 +16,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=['tkinter', 'matplotlib', 'numpy', 'PIL'],
     noarchive=False,
     optimize=0,
 )
@@ -22,7 +28,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='下班提醒',
+    name='WorkOut',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

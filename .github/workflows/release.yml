@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Build executable
+        run: pyinstaller build.spec --noconfirm
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/WorkOut.exe
+          generate_release_notes: true
+          body: |
+            ## WorkOut ${{ github.ref_name }}
+
+            ### 下载
+            - `WorkOut.exe` —— 免安装，双击即可运行（Windows 10/11）
+
+            ### 跨屏协作快速上手
+            1. 两台电脑都打开「设置 → 跨屏协作 → 启用」
+            2. 一台选 **主控**，另一台选 **从机** 并点击主控设备
+            3. 把鼠标顶到屏幕边缘即可跨屏；把文件拖到边缘松手即可传输

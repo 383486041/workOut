@@ -1,405 +1,397 @@
 # -*- coding: utf-8 -*-
+"""全屏下班提醒。
+
+视觉：极光流体 / 星尘粒子 / 极简三种动效背景 + 毛玻璃卡片 + 实时时钟 + 今日工时进度环。
+交互：Esc 关闭、Enter 确认、S 稍后提醒；按钮带自动关闭倒计时。
 """
-全屏提醒弹窗模块
-包含现代扁平/磨砂视觉、独立的淡入淡出动画、实时时钟、自定义背景与操作按钮
-"""
-import os
-import winsound
-from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, 
-    QGraphicsDropShadowEffect, QFrame, QSizePolicy, QApplication
-)
+from __future__ import annotations
+
+import datetime
+from typing import Optional
+
 from PyQt6.QtCore import (
-    Qt, QTimer, QPropertyAnimation, QEasingCurve, pyqtSignal, QTime
+    QEasingCurve,
+    QPropertyAnimation,
+    Qt,
+    QTimer,
+    pyqtSignal,
 )
-from PyQt6.QtGui import (
-    QPainter, QColor, QFont, QPixmap, QLinearGradient, QBrush, 
-    QKeyEvent, QCursor
+from PyQt6.QtGui import QColor, QFont, QKeyEvent
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
 )
-from app.ui.assets import GRADIENT_PRESETS
+
+from app.config import ConfigStore
+from app.i18n import tr, weekday_name
+from app.ui.components import ProgressRing, button, icon_button
+from app.ui.effects import AnimatedBackground, ConfettiOverlay
+from app.ui.icons import icon_pixmap
+from app.ui.theme import (
+    ACCENT,
+    BORDER_STRONG,
+    RADIUS_XL,
+    TEXT,
+    TEXT_DIM,
+    TEXT_FAINT,
+    popup_theme,
+)
+
 
 class FullscreenPopup(QWidget):
-    """全屏下班提醒窗口"""
-    snooze_requested = pyqtSignal(int)  # 信号：传递贪睡分钟数
-    closed = pyqtSignal()               # 信号：窗口完全关闭
+    """全屏提醒窗口。"""
 
-    def __init__(self, config_manager, parent=None):
+    snooze_requested = pyqtSignal(int)
+    closed = pyqtSignal()
+
+    def __init__(self, config: ConfigStore, scheduler=None, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self.config_mgr = config_manager
-        self.config = self.config_mgr.config
-        
-        # 窗口属性：无边框、强置顶、支持透明/半透明绘制
+        self._cfg = config
+        self._scheduler = scheduler
         self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint | 
-            Qt.WindowType.WindowStaysOnTopHint
+            Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setWindowTitle(tr("app_name"))
 
-        # 彻底解耦淡入与淡出动画控制器，避免复用同一对象导致淡入结束误触发淡出隐藏
-        self.fade_in_anim = QPropertyAnimation(self, b"windowOpacity")
-        self.fade_in_anim.setDuration(350)
-        self.fade_in_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._fade_in = QPropertyAnimation(self, b"windowOpacity", self)
+        self._fade_in.setDuration(320)
+        self._fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._fade_out = QPropertyAnimation(self, b"windowOpacity", self)
+        self._fade_out.setDuration(240)
+        self._fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
+        self._fade_out.finished.connect(self._on_fade_out_finished)
 
-        self.fade_out_anim = QPropertyAnimation(self, b"windowOpacity")
-        self.fade_out_anim.setDuration(300)
-        self.fade_out_anim.setEasingCurve(QEasingCurve.Type.InCubic)
-        self.fade_out_anim.finished.connect(self._on_fade_out_finished)
+        self._clock_timer = QTimer(self)
+        self._clock_timer.setInterval(1000)
+        self._clock_timer.timeout.connect(self._update_clock)
 
-        # 实时时钟刷新定时器
-        self.clock_timer = QTimer(self)
-        self.clock_timer.timeout.connect(self._update_clock)
+        self._auto_close_remaining = 0
+        self._auto_close_timer = QTimer(self)
+        self._auto_close_timer.setInterval(1000)
+        self._auto_close_timer.timeout.connect(self._tick_auto_close)
 
-        # 自动关闭倒计时定时器
-        self.auto_close_remaining = 0
-        self.auto_close_timer = QTimer(self)
-        self.auto_close_timer.timeout.connect(self._tick_auto_close)
+        self._build_ui()
+        self.apply_config()
 
-        # 背景图片缓存
-        self.cached_bg_pixmap = None
-        self.cached_bg_path = None
+    # ------------------------------------------------------------------ #
+    # 构建
+    # ------------------------------------------------------------------ #
+    def _build_ui(self) -> None:
+        self.background = AnimatedBackground(popup_theme(self._cfg.get("appearance.theme", "aurora")),
+                                             self._cfg.get("appearance.animation", "aurora"), self)
+        self.background.setGeometry(self.rect())
 
-        self._init_ui()
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-    def _init_ui(self):
-        """构建界面布局"""
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.card_holder = QWidget(self)
+        self.card_holder.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        holder_layout = QVBoxLayout(self.card_holder)
+        holder_layout.setContentsMargins(40, 40, 40, 40)
 
-        # 居中卡片容器
-        self.card = QFrame()
-        self.card.setObjectName("CenterCard")
-        self.card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-        self.card.setMinimumWidth(580)
-        self.card.setMaximumWidth(780)
+        self.card = QFrame(self.card_holder)
+        self.card.setObjectName("PopupCard")
+        self.card.setFixedWidth(680)
+        self.card.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        holder_layout.addWidget(self.card)
 
-        # 阴影特效
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(48)
-        shadow.setColor(QColor(0, 0, 0, 180))
-        shadow.setOffset(0, 12)
-        self.card.setGraphicsEffect(shadow)
+        shadow = QGraphicsDropShadowEffect(self.card_holder)
+        shadow.setBlurRadius(70)
+        shadow.setColor(QColor(0, 0, 0, 170))
+        shadow.setOffset(0, 24)
+        self.card_holder.setGraphicsEffect(shadow)
 
         card_layout = QVBoxLayout(self.card)
-        card_layout.setContentsMargins(48, 42, 48, 42)
-        card_layout.setSpacing(22)
-        card_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        card_layout.setContentsMargins(44, 34, 44, 32)
+        card_layout.setSpacing(20)
 
-        # 0. 顶部操作栏
-        top_bar = QHBoxLayout()
-        top_bar.setContentsMargins(0, 0, 0, 0)
-        self.top_badge = QLabel("下班提醒助手")
-        self.top_badge.setStyleSheet("color: rgba(255, 255, 255, 0.55); font-size: 13px; font-weight: 600; letter-spacing: 1px; background: transparent;")
-        top_bar.addWidget(self.top_badge)
-        top_bar.addStretch()
+        # 顶部：徽标 + 关闭
+        top = QHBoxLayout()
+        top.setSpacing(10)
+        self.badge_icon = QLabel(self.card)
+        self.badge_icon.setPixmap(icon_pixmap("bell", ACCENT, 16))
+        self.badge_text = QLabel(tr("reminder_fired"), self.card)
+        self.badge_text.setStyleSheet(f"color: {TEXT_DIM}; font-size: 12px; font-weight: 600; letter-spacing: 1px;")
+        top.addWidget(self.badge_icon)
+        top.addWidget(self.badge_text)
+        top.addStretch(1)
+        self.btn_close = icon_button("x", "Esc", TEXT_DIM, 16, self.card)
+        self.btn_close.clicked.connect(self.close_with_animation)
+        top.addWidget(self.btn_close)
+        card_layout.addLayout(top)
 
-        self.btn_top_close = QPushButton("×")
-        self.btn_top_close.setObjectName("btn_top_close")
-        self.btn_top_close.setFixedSize(28, 28)
-        self.btn_top_close.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_top_close.setToolTip("关闭提醒 (Esc)")
-        self.btn_top_close.clicked.connect(self.close_with_animation)
-        top_bar.addWidget(self.btn_top_close)
-        card_layout.addLayout(top_bar)
+        # 时钟 + 进度环
+        clock_row = QHBoxLayout()
+        clock_row.setSpacing(24)
+        clock_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.ring = ProgressRing(1.0, 96, 8, ACCENT, self.card)
+        clock_row.addWidget(self.ring)
+        clock_box = QVBoxLayout()
+        clock_box.setSpacing(2)
+        time_row = QHBoxLayout()
+        time_row.setSpacing(4)
+        self.time_label = QLabel("18:00", self.card)
+        self.time_label.setStyleSheet(f"color: {TEXT}; font-size: 54px; font-weight: 700;")
+        self.sec_label = QLabel(":00", self.card)
+        self.sec_label.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 22px; font-weight: 600;")
+        self.sec_label.setAlignment(Qt.AlignmentFlag.AlignBottom)
+        time_row.addWidget(self.time_label)
+        time_row.addWidget(self.sec_label)
+        time_row.addStretch(1)
+        clock_box.addLayout(time_row)
+        self.date_label = QLabel("", self.card)
+        self.date_label.setStyleSheet(f"color: {TEXT_DIM}; font-size: 13px;")
+        clock_box.addWidget(self.date_label)
+        clock_row.addLayout(clock_box)
+        card_layout.addLayout(clock_row)
 
-        # 1. 实时时钟显示
-        self.clock_label = QLabel()
-        self.clock_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.clock_label.setStyleSheet("background: transparent;")
-        card_layout.addWidget(self.clock_label)
-
-        # 2. 主标题
-        self.title_label = QLabel()
+        # 文案
+        self.title_label = QLabel("", self.card)
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.title_label.setWordWrap(True)
-        self.title_label.setStyleSheet("background: transparent;")
         card_layout.addWidget(self.title_label)
 
-        # 3. 分隔线
-        divider = QFrame()
-        divider.setFrameShape(QFrame.Shape.HLine)
-        divider.setStyleSheet("background-color: rgba(255, 255, 255, 0.15); max-height: 1px;")
-        card_layout.addWidget(divider)
-
-        # 4. 副标题 / 详细提醒内容
-        self.subtitle_label = QLabel()
+        self.subtitle_label = QLabel("", self.card)
         self.subtitle_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.subtitle_label.setWordWrap(True)
-        self.subtitle_label.setStyleSheet("background: transparent; line-height: 1.6;")
         card_layout.addWidget(self.subtitle_label)
 
-        # 5. 按钮组
-        button_layout = QHBoxLayout()
-        button_layout.setSpacing(18)
-        button_layout.setContentsMargins(0, 15, 0, 0)
+        # 工时进度条
+        progress_row = QHBoxLayout()
+        progress_row.setSpacing(12)
+        self.progress_caption = QLabel(tr("reminder_progress"), self.card)
+        self.progress_caption.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 12px;")
+        self.progress_bar = QFrame(self.card)
+        self.progress_bar.setFixedHeight(6)
+        self.progress_bar.setStyleSheet("background: rgba(255,255,255,0.10); border-radius: 3px;")
+        self.progress_fill = QFrame(self.progress_bar)
+        self.progress_fill.setStyleSheet(
+            "background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #5B8CFF, stop:1 #22D3EE); border-radius: 3px;"
+        )
+        self.progress_value = QLabel("100%", self.card)
+        self.progress_value.setStyleSheet(f"color: {TEXT_DIM}; font-size: 12px; font-weight: 600;")
+        progress_row.addWidget(self.progress_caption)
+        progress_row.addWidget(self.progress_bar, 1)
+        progress_row.addWidget(self.progress_value)
+        card_layout.addLayout(progress_row)
 
-        # 主按钮：收到/打卡下班
-        self.btn_confirm = QPushButton("收到，准备下班")
-        self.btn_confirm.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_confirm.setFixedHeight(48)
+        # 按钮
+        button_row = QHBoxLayout()
+        button_row.setSpacing(14)
+        self.btn_confirm = button(tr("reminder_confirm"), "primary", "check", self.card)
+        self.btn_confirm.setFixedHeight(50)
         self.btn_confirm.clicked.connect(self.close_with_animation)
-        button_layout.addWidget(self.btn_confirm)
+        self.btn_snooze = button("", "ghost", "timer", self.card)
+        self.btn_snooze.setFixedHeight(50)
+        self.btn_snooze.clicked.connect(self._on_snooze)
+        button_row.addWidget(self.btn_confirm, 1)
+        button_row.addWidget(self.btn_snooze, 1)
+        card_layout.addLayout(button_row)
 
-        # 稍后提醒按钮
-        self.btn_snooze = QPushButton("稍后提醒")
-        self.btn_snooze.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_snooze.setFixedHeight(48)
-        self.btn_snooze.clicked.connect(self._on_snooze_clicked)
-        button_layout.addWidget(self.btn_snooze)
-
-        card_layout.addLayout(button_layout)
-
-        # 6. 底部微提示（按 Esc 或点击右上角关闭）
-        self.hint_label = QLabel("按 Esc 键或点击右上角 × 可关闭此窗口")
+        self.hint_label = QLabel(tr("reminder_hint"), self.card)
         self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.hint_label.setStyleSheet("color: rgba(255, 255, 255, 0.45); font-size: 13px; background: transparent;")
+        self.hint_label.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 12px;")
         card_layout.addWidget(self.hint_label)
 
-        main_layout.addWidget(self.card)
+        root.addWidget(self.card_holder)
 
-    def apply_styles(self):
-        """依据当前最新配置重新渲染样式与文本"""
-        self.config = self.config_mgr.config
-        font_family = self.config.get("font_family", "Microsoft YaHei")
+        self.confetti = ConfettiOverlay(self)
+        self.confetti.setGeometry(self.rect())
 
-        # 1. 实时时钟样式
-        if self.config.get("show_clock", True):
-            self.clock_label.setVisible(True)
-            clock_color = self.config.get("clock_color", "#38BDF8")
-            self.clock_label.setFont(QFont(font_family, 48, QFont.Weight.Bold))
-            self.clock_label.setStyleSheet(f"color: {clock_color}; background: transparent; letter-spacing: 2px;")
-            self._update_clock()
+    # ------------------------------------------------------------------ #
+    # 配置
+    # ------------------------------------------------------------------ #
+    def apply_config(self) -> None:
+        """根据最新配置刷新外观与文案。"""
+        appearance = self._cfg.get("appearance", {}) or {}
+        reminder = self._cfg.get("reminder", {}) or {}
+
+        theme = popup_theme(str(appearance.get("theme") or "aurora"))
+        self.background.set_theme(theme)
+        self.background.set_mode(str(appearance.get("animation") or "aurora"))
+
+        bg_type = str(appearance.get("background_type") or "theme")
+        if bg_type == "image":
+            path = str(appearance.get("background_image") or "")
+            from PyQt6.QtGui import QPixmap
+
+            pixmap = QPixmap(path) if path else None
+            if pixmap is not None and not pixmap.isNull():
+                self.background.set_image(pixmap)
+                self.background.set_overlay(float(appearance.get("overlay", 0.55)))
+            else:
+                self.background.set_image(None)
+        elif bg_type == "color":
+            self.background.set_image(None)
+            self.background.set_solid_color(str(appearance.get("background_color") or "#0F172A"))
+            self.background.set_overlay(float(appearance.get("overlay", 0.55)))
         else:
-            self.clock_label.setVisible(False)
+            self.background.set_image(None)
+            self.background.set_solid_color(None)
 
-        # 2. 主标题样式与内容
-        title_text = self.config.get("title_text", "今日下班时间到啦！")
-        title_size = self.config.get("title_font_size", 34)
-        title_color = self.config.get("title_color", "#FFFFFF")
-        self.title_label.setText(title_text)
-        self.title_label.setFont(QFont(font_family, title_size, QFont.Weight.Bold))
-        self.title_label.setStyleSheet(f"color: {title_color}; background: transparent;")
+        accent = str(appearance.get("accent_color") or theme.accent)
+        family = str(appearance.get("font_family") or "Microsoft YaHei UI")
 
-        # 3. 副标题样式与内容
-        subtitle_text = self.config.get("subtitle_text", "辛苦了一整天，请记得保存工作、打卡下班，好好享受生活！")
-        subtitle_size = self.config.get("subtitle_font_size", 16)
-        subtitle_color = self.config.get("subtitle_color", "#E2E8F0")
-        self.subtitle_label.setText(subtitle_text)
-        self.subtitle_label.setFont(QFont(font_family, subtitle_size, QFont.Weight.Normal))
-        self.subtitle_label.setStyleSheet(f"color: {subtitle_color}; background: transparent;")
+        self.card.setStyleSheet(
+            f"QFrame#PopupCard {{ background: rgba(13, 20, 38, 0.72);"
+            f" border: 1px solid {BORDER_STRONG}; border-radius: {RADIUS_XL}px; }}"
+            f"QFrame#PopupCard QLabel {{ background: transparent; border: none; }}"
+        )
+        self.title_label.setText(str(reminder.get("title") or ""))
+        title_font = QFont(family, int(appearance.get("title_size", 44) or 44), QFont.Weight.Bold)
+        self.title_label.setFont(title_font)
+        self.title_label.setStyleSheet(
+            f"color: {appearance.get('title_color', '#FFFFFF')}; background: transparent;"
+        )
+        self.subtitle_label.setText(str(reminder.get("subtitle") or ""))
+        sub_font = QFont(family, int(appearance.get("subtitle_size", 18) or 18))
+        self.subtitle_label.setFont(sub_font)
+        self.subtitle_label.setStyleSheet(
+            f"color: {appearance.get('subtitle_color', '#CBD5E1')}; background: transparent;"
+        )
+        self.time_label.setStyleSheet(f"color: {TEXT}; font-size: 54px; font-weight: 700;")
+        self.badge_icon.setPixmap(icon_pixmap("bell", accent, 16))
 
-        # 4. 贪睡按钮文案
-        snooze_min = self.config.get("snooze_minutes", 5)
-        self.btn_snooze.setText(f"稍后提醒 ({snooze_min}分钟)")
+        snooze = int(reminder.get("snooze_minutes", 5) or 5)
+        self.btn_snooze.setText(tr("reminder_later", minutes=snooze))
+        self._snooze_minutes = snooze
 
-        # 5. 卡片样式与按钮样式 (现代磨砂玻璃样式)
-        bg_type = self.config.get("background_type", "preset_dark")
-        if bg_type in ("gradient", "image"):
-            card_bg = "rgba(15, 23, 42, 0.72)"
-        else:
-            card_bg = "rgba(20, 28, 48, 0.90)"
+        show_clock = bool(reminder.get("show_clock", True))
+        self.time_label.setVisible(show_clock)
+        self.sec_label.setVisible(show_clock)
+        self.date_label.setVisible(show_clock)
+        self.ring.setVisible(show_clock)
 
-        self.card.setStyleSheet(f"""
-            QFrame#CenterCard {{
-                background-color: {card_bg};
-                border: 1px solid rgba(255, 255, 255, 0.22);
-                border-radius: 24px;
-            }}
-            QPushButton {{
-                font-family: "{font_family}";
-                font-size: 15px;
-                font-weight: bold;
-                border-radius: 12px;
-                padding: 0 20px;
-            }}
-            QPushButton#{self.btn_confirm.objectName()} {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #10B981, stop:1 #059669);
-                color: #FFFFFF;
-                border: none;
-            }}
-            QPushButton#{self.btn_confirm.objectName()}:hover {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #34D399, stop:1 #10B981);
-            }}
-            QPushButton#{self.btn_confirm.objectName()}:pressed {{
-                background: #047857;
-            }}
-            QPushButton#{self.btn_snooze.objectName()} {{
-                background-color: rgba(255, 255, 255, 0.12);
-                color: #F1F5F9;
-                border: 1px solid rgba(255, 255, 255, 0.25);
-            }}
-            QPushButton#{self.btn_snooze.objectName()}:hover {{
-                background-color: rgba(255, 255, 255, 0.22);
-                border: 1px solid rgba(255, 255, 255, 0.4);
-            }}
-            QPushButton#{self.btn_snooze.objectName()}:pressed {{
-                background-color: rgba(255, 255, 255, 0.08);
-            }}
-            QPushButton#btn_top_close {{
-                background-color: rgba(255, 255, 255, 0.12);
-                color: rgba(255, 255, 255, 0.7);
-                border: none;
-                border-radius: 14px;
-                padding: 0;
-                font-size: 16px;
-                font-weight: bold;
-            }}
-            QPushButton#btn_top_close:hover {{
-                background-color: rgba(239, 68, 68, 0.85);
-                color: #FFFFFF;
-            }}
-        """)
-        self.btn_confirm.setObjectName("btn_confirm")
-        self.btn_snooze.setObjectName("btn_snooze")
+        self._update_progress()
+        self._update_clock()
 
-        # 预加载图片背景
-        img_path = self.config.get("custom_image_path", "")
-        if bg_type == "image" and img_path and os.path.exists(img_path):
-            if self.cached_bg_path != img_path:
-                self.cached_bg_pixmap = QPixmap(img_path)
-                self.cached_bg_path = img_path
-        else:
-            self.cached_bg_pixmap = None
-            self.cached_bg_path = None
+    def _update_progress(self) -> None:
+        progress = 1.0
+        if self._scheduler is not None:
+            try:
+                status = self._scheduler.status()
+                progress = float(status.progress)
+            except Exception:  # noqa: BLE001
+                progress = 1.0
+        self.ring.setValue(progress)
+        self.ring.setText(f"{int(round(progress * 100))}%")
+        self.progress_value.setText(f"{int(round(progress * 100))}%")
+        width = max(1, int(self.progress_bar.width() * progress))
+        self.progress_fill.setGeometry(0, 0, width, self.progress_bar.height())
 
-    def trigger_popup(self):
-        """触发并展现全屏弹窗（含平滑淡入动画与提示音）"""
-        self.apply_styles()
+    # ------------------------------------------------------------------ #
+    # 展示 / 关闭
+    # ------------------------------------------------------------------ #
+    def trigger(self) -> None:
+        """显示全屏提醒（带淡入动画、提示音与彩带）。"""
+        self.apply_config()
+        self._fade_out.stop()
+        self._fade_in.stop()
 
-        # 停止可能存在的旧动画
-        self.fade_out_anim.stop()
-        self.fade_in_anim.stop()
-
-        # 精确适配当前屏幕几何尺寸，强行全屏覆盖
-        screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
-        if screen:
+        screen = QApplication.screenAt(self.cursor().pos()) or QApplication.primaryScreen()
+        if screen is not None:
             self.setGeometry(screen.geometry())
 
-        # 提示音
-        if self.config.get("enable_sound", True):
-            try:
-                winsound.MessageBeep(winsound.MB_ICONASTERISK)
-            except Exception:
-                pass
+        reminder = self._cfg.get("reminder", {}) or {}
+        if bool(reminder.get("sound", True)):
+            self._play_sound()
 
-        # 启动时钟定时器
-        self.clock_timer.start(1000)
-
-        # 自动关闭逻辑
-        auto_sec = self.config.get("auto_close_seconds", 0)
-        if auto_sec > 0:
-            self.auto_close_remaining = auto_sec
-            self.btn_confirm.setText(f"收到，准备下班 ({self.auto_close_remaining}s)")
-            self.auto_close_timer.start(1000)
+        self._clock_timer.start()
+        auto_close = int(reminder.get("auto_close_seconds", 0) or 0)
+        if auto_close > 0:
+            self._auto_close_remaining = auto_close
+            self._auto_close_timer.start()
+            self._update_confirm_text()
         else:
-            self.auto_close_timer.stop()
-            self.btn_confirm.setText("收到，准备下班")
+            self._auto_close_timer.stop()
+            self.btn_confirm.setText(tr("reminder_confirm"))
 
-        # 强制重绘背景
-        self.update()
-
-        # 显示全屏并置顶
         self.setWindowOpacity(0.0)
         self.showFullScreen()
         self.raise_()
         self.activateWindow()
+        self.background.setGeometry(self.rect())
+        self.confetti.setGeometry(self.rect())
+        self._update_progress()
 
-        # 执行独立淡入动画
-        self.fade_in_anim.setStartValue(0.0)
-        self.fade_in_anim.setEndValue(1.0)
-        self.fade_in_anim.start()
+        self._fade_in.setStartValue(0.0)
+        self._fade_in.setEndValue(1.0)
+        self._fade_in.start()
 
-    def close_with_animation(self):
-        """平滑淡出并关闭"""
-        self.clock_timer.stop()
-        self.auto_close_timer.stop()
+        if bool((self._cfg.get("appearance", {}) or {}).get("confetti", True)):
+            QTimer.singleShot(260, lambda: self.confetti.burst(150))
 
-        self.fade_in_anim.stop()
-        self.fade_out_anim.stop()
-        self.fade_out_anim.setStartValue(self.windowOpacity())
-        self.fade_out_anim.setEndValue(0.0)
-        self.fade_out_anim.start()
+    def close_with_animation(self) -> None:
+        self._clock_timer.stop()
+        self._auto_close_timer.stop()
+        self.confetti.clear()
+        self._fade_in.stop()
+        self._fade_out.stop()
+        self._fade_out.setStartValue(self.windowOpacity())
+        self._fade_out.setEndValue(0.0)
+        self._fade_out.start()
 
-    def _on_fade_out_finished(self):
-        """仅在淡出动画完成时隐藏并发出关闭信号"""
+    def _on_fade_out_finished(self) -> None:
         self.hide()
         self.closed.emit()
 
-    def _on_snooze_clicked(self):
-        """点击稍后提醒"""
-        snooze_min = self.config.get("snooze_minutes", 5)
-        self.snooze_requested.emit(snooze_min)
+    def _on_snooze(self) -> None:
+        self.snooze_requested.emit(int(getattr(self, "_snooze_minutes", 5)))
         self.close_with_animation()
 
-    def _update_clock(self):
-        """更新大时钟显示"""
-        now = QTime.currentTime()
-        self.clock_label.setText(now.toString("HH:mm:ss"))
+    def _update_confirm_text(self) -> None:
+        if self._auto_close_remaining > 0:
+            self.btn_confirm.setText(f"{tr('reminder_confirm')} ({self._auto_close_remaining}s)")
+        else:
+            self.btn_confirm.setText(tr("reminder_confirm"))
 
-    def _tick_auto_close(self):
-        """自动关闭倒计时"""
-        self.auto_close_remaining -= 1
-        if self.auto_close_remaining <= 0:
-            self.auto_close_timer.stop()
+    def _tick_auto_close(self) -> None:
+        self._auto_close_remaining -= 1
+        if self._auto_close_remaining <= 0:
+            self._auto_close_timer.stop()
             self.close_with_animation()
         else:
-            self.btn_confirm.setText(f"收到，准备下班 ({self.auto_close_remaining}s)")
+            self._update_confirm_text()
 
-    def paintEvent(self, event):
-        """绘制全屏背景（渐变、纯色、自定义图片、遮罩）"""
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    def _update_clock(self) -> None:
+        now = datetime.datetime.now()
+        self.time_label.setText(now.strftime("%H:%M"))
+        self.sec_label.setText(now.strftime(":%S"))
+        self.date_label.setText(f"{now.month}月{now.day}日 · {weekday_name(now.weekday())}")
 
-        w = self.width()
-        h = self.height()
-        bg_type = self.config.get("background_type", "preset_dark")
-        overlay_opacity = self.config.get("overlay_opacity", 0.85)
+    @staticmethod
+    def _play_sound() -> None:
+        try:
+            import winsound
 
-        if bg_type == "image" and self.cached_bg_pixmap and not self.cached_bg_pixmap.isNull():
-            # 绘制缩放壁纸图片
-            scaled_pixmap = self.cached_bg_pixmap.scaled(
-                w, h, Qt.AspectRatioMode.KeepAspectRatioByExpanding, 
-                Qt.TransformationMode.SmoothTransformation
-            )
-            sx = (scaled_pixmap.width() - w) // 2
-            sy = (scaled_pixmap.height() - h) // 2
-            painter.drawPixmap(0, 0, scaled_pixmap, sx, sy, w, h)
-            overlay_alpha = int(overlay_opacity * 255)
-            painter.fillRect(0, 0, w, h, QColor(10, 15, 30, overlay_alpha))
+            winsound.MessageBeep(winsound.MB_ICONASTERISK)
+        except Exception:  # noqa: BLE001
+            pass
 
-        elif bg_type == "gradient":
-            # 绘制渐变背景
-            preset_name = self.config.get("gradient_preset", "sunset")
-            preset_info = GRADIENT_PRESETS.get(preset_name, GRADIENT_PRESETS["sunset"])
-            gradient = QLinearGradient(0, 0, w, h)
-            for stop_pos, hex_color in preset_info["stops"]:
-                gradient.setColorAt(stop_pos, QColor(hex_color))
-            painter.fillRect(0, 0, w, h, QBrush(gradient))
-            # 遮罩浓度
-            overlay_alpha = int(overlay_opacity * 100)
-            painter.fillRect(0, 0, w, h, QColor(0, 0, 0, overlay_alpha))
+    # ------------------------------------------------------------------ #
+    # 事件
+    # ------------------------------------------------------------------ #
+    def resizeEvent(self, event) -> None:  # noqa: ANN001
+        super().resizeEvent(event)
+        self.background.setGeometry(self.rect())
+        self.confetti.setGeometry(self.rect())
+        self._update_progress()
 
-        elif bg_type == "color":
-            # 绘制自定义纯色背景
-            color_hex = self.config.get("background_color", "#0F172A")
-            bg_color = QColor(color_hex)
-            alpha = int(overlay_opacity * 255)
-            bg_color.setAlpha(alpha)
-            painter.fillRect(0, 0, w, h, bg_color)
-
-        else:
-            # 默认 preset_dark (极简深邃暗黑磨砂风)
-            gradient = QLinearGradient(0, 0, 0, h)
-            gradient.setColorAt(0.0, QColor(15, 23, 42, 235))
-            gradient.setColorAt(1.0, QColor(2, 6, 23, 245))
-            painter.fillRect(0, 0, w, h, QBrush(gradient))
-
-        painter.end()
-
-    def keyPressEvent(self, event: QKeyEvent):
-        """按下 Esc 退出弹窗"""
-        if event.key() == Qt.Key.Key_Escape:
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        key = event.key()
+        if key == Qt.Key.Key_Escape:
             self.close_with_animation()
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.close_with_animation()
+        elif key == Qt.Key.Key_S:
+            self._on_snooze()
         else:
             super().keyPressEvent(event)

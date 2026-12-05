@@ -1,0 +1,76 @@
+name: 🐛 Bug 报告
+description: 报告一个可复现的问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量提供可复现的步骤，这能帮我们更快定位问题。
+  - type: input
+    id: version
+    attributes:
+      label: WorkOut 版本
+      placeholder: 例如 v2.0.0（或 commit hash）
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题涉及的功能
+      options:
+        - 下班提醒 / 全屏弹窗
+        - 桌面挂件
+        - 跨屏协作（鼠标/键盘）
+        - 跨设备文件拖拽
+        - 剪贴板同步
+        - 设置中心 / 界面
+        - 开机自启 / 托盘
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 从打开应用开始，按顺序描述操作
+      placeholder: |
+        1. 打开设置 → 跨屏协作
+        2. 启用并选择主控
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望的行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 终端输出 / 截图
+      description: 如果有报错信息或截图，请贴在这里
+      render: shell
+  - type: checkboxes
+    id: check
+    attributes:
+      label: 确认
+      options:
+        - label: 我已经搜索过现有的 Issues，确认不是重复问题
+          required: true

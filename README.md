@@ -1,95 +1,278 @@
-# 下班提醒助手 (Work-Off Reminder for Windows)
+<div align="center">
 
-一款专为 Windows 用户打造的优雅、超低资源消耗的下班全屏提醒与桌面倒计时挂件软件。
+<img src="docs/assets/logo.svg" width="112" alt="WorkOut">
 
----
+# WorkOut
 
-## 核心特性
+**准时下班提醒 + 跨设备鼠标键盘 + 把文件拖到屏幕边缘就传到另一台电脑**
 
-1. **极低性能占用（CPU 接近 0%，超小内存）**
-   - 核心调度引擎采用事件驱动模型，后台待机仅进行轻量毫秒级对齐判断，绝无轮询死循环。
-   - 全屏提醒窗口在未触发时完全不占用 GPU 与重绘显存。
-   - 托盘与桌宠常驻守护，轻量极速。
+[English](README_EN.md) · [官网 / Landing Page](https://383486041.github.io/workOut/) · [报告问题](https://github.com/383486041/workOut/issues)
 
-2. **桌面下班倒计时挂件（桌宠模式）**
-   - 纯矢量绘制的萌趣小猫猫挂件头像（眨眼交互，无外部图片依赖，高清防抖）。
-   - 实时大字号下班倒计时（格式：时:分:秒）。
-   - 下班进度条：直观展示今日工时完成百分比。
-   - 鼠标悬停贴心提示：根据当前时间动态展示工作打气小语。
-   - 支持按住鼠标左键任意拖拽移动位置，松开自动记忆屏幕坐标。
-   - 挂件右键快捷菜单：支持锁定位置（防误触拖动）、始终置顶、隐藏挂件、打开设置、全屏测试。
+[![License: MIT](https://img.shields.io/badge/License-MIT-5B8CFF?style=flat-square)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-22D3EE?style=flat-square)](pyproject.toml)
+[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-34D399?style=flat-square)]()
+[![Tests](https://img.shields.io/badge/tests-170%2B%20passing-34D399?style=flat-square)](tests/)
+[![Dependencies](https://img.shields.io/badge/deps-PyQt6%20only-5B8CFF?style=flat-square)](requirements.txt)
+[![Stars](https://img.shields.io/github/stars/383486041/workOut?style=flat-square&color=FBBF24)](https://github.com/383486041/workOut/stargazers)
 
-3. **简洁现代的高质感全屏视觉与平滑过渡动画**
-   - 全屏毛玻璃/微磨砂质感卡片设计，现代阴影投影与精美排版。
-   - 独立解耦的淡入（Fade-In）与淡出（Fade-Out）硬件加速动画。
-   - 居中展示实时高精度大数字时钟（跳秒动态刷新）。
-   - 支持快捷键 Esc 键、右上角关闭按钮或主按钮平滑退出。
-
-4. **丰富的自定义样式**
-   - 文字定制：主标题标语、副标题/温馨备忘文案。
-   - 排版控制：支持字体家族（微软雅黑、Segoe UI、黑体等）、主/副标题字号、文本颜色与时钟颜色。
-   - 多样化背景模式：
-     - 沉浸暗黑磨砂风（推荐，商务极简）
-     - 绚丽渐变色彩（内置落日余晖、极光梦境、午夜星空、蔚蓝深海、薰衣草幻境等预设）
-     - 纯色背景（自由调色板）
-     - 自定义本地壁纸大图（支持选择本地 JPG/PNG/WebP 图片，并提供遮罩浓度调节）。
-   - 挂件调节：支持设置中自定义桌宠挂件不透明度与开关。
-
-5. **灵活的提醒时间与工作日筛选**
-   - 支持多提醒时间点（如添加 17:55 提前准备工位，18:00 准时打卡下班）。
-   - 支持周一至周日独立勾选，支持一键切换工作日、全天候、周末等。
-   - 提供“立即全屏预览测试”按钮，调整完外观可瞬间体验实际效果。
-
-6. **系统托盘管理与开机自启动**
-   - 系统托盘动态图标，鼠标悬浮即时显示下次下班提醒时间。
-   - 右键托盘快捷菜单：打开设置、测试弹窗、显示/隐藏挂件、临时暂停/恢复、开机自启开关、退出程序。
-   - 采用 Windows 注册表免管理员权限自启动，开机静默后台运行。
-   - 内置单实例互斥机制，重复启动时自动激活已运行实例的设置界面。
+</div>
 
 ---
 
-## 项目结构
+## 这是什么
 
-```
-下班提醒/
-├── 下班提醒.exe              # 独立便携可执行程序（无依赖，双击直接运行）
-├── icon.ico                 # 程序图标
-├── main.py                  # 源码主程序入口
-├── run.bat                  # 脚本启动批处理
-├── config.json              # 用户配置持久化文件（运行后自动生成）
-├── README.md                # 软件说明文档
-└── app/                     # 模块化源码
-    ├── config.py            # 配置管理模块
-    ├── autostart.py         # 开机自启动注册表管理
-    ├── scheduler.py         # 低功耗秒级调度与倒计时计算引擎
-    └── ui/
-        ├── assets.py        # 图标与渐变色彩预设
-        ├── pet.py           # 桌面下班倒计时挂件（桌宠）
-        ├── popup.py         # 全屏动画弹窗
-        ├── settings.py      # 图形化设置面板
-        └── tray.py          # 系统托盘与交互管理
-```
+WorkOut 是一款 **Windows 桌面小工具**，把两件每天都会用到的事合在一个应用里：
+
+1. **准时下班** —— 到点全屏提醒，桌面挂件实时倒计时，8 套猫咪装扮随时间和天气自动切换。
+2. **跨屏协作** —— 一套鼠标键盘控制两台电脑；**把文件拖到屏幕边缘，松手就传到另一台电脑**。
+
+> 零额外依赖：除 PyQt6 外全部基于 `ctypes` 直接调用 Win32 API（SendInput / 低级钩子 / OLE 拖放），不装驱动、不装运行库。
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/demo.gif" alt="全屏下班提醒（主题轮播）"></td>
+<td width="50%"><img src="docs/assets/settings-dashboard.png" alt="设置中心"></td>
+</tr>
+<tr>
+<td align="center">到点全屏提醒（7 套主题 + 极光动效）</td>
+<td align="center">设置中心（所有更改即时生效）</td>
+</tr>
+</table>
 
 ---
 
-## 启动与使用方法
+## ✨ 特性一览
 
-### 方式 1：双击运行 EXE（最推荐）
-直接双击运行项目根目录下的 **`下班提醒.exe`**：
-- 完全免 Python 环境依赖，直接在任意 Windows 10/11 电脑上双击即可运行。
-- 启动后，桌面上将常驻显示“下班倒计时挂件”，同时右下角系统托盘显示图标。
-- 可以将 `下班提醒.exe` 发送到桌面快捷方式，或者复制到任意文件夹使用。
+### 🖱 跨屏协作（WorkOut Link）
 
-### 方式 2：Python 脚本运行（开发者模式）
-双击 `run.bat` 或在终端运行：
+| 能力 | 说明 |
+| --- | --- |
+| **共享鼠标** | 把光标顶到屏幕边缘即可「跨」到另一台电脑，再顶回来即可返回 |
+| **共享键盘** | 跨屏后键盘同步跟随（Esc 可在被控端夺回控制权） |
+| **拖文件跨设备** | 拖拽文件顶到屏幕边缘 → 边缘出现「传送门」→ 松手即开始传输 |
+| **剪贴板同步** | 文本双向同步；复制文件后另一台电脑可直接粘贴 |
+| **局域网自动发现** | 主控端 UDP 广播，从机一键连接，无需记 IP |
+| **配对码** | 可选 PIN 校验，只有输对才能接入 |
+| **分片 + 校验** | 256KB 分片、确认窗口背压、流式 SHA-256 校验、重名自动去重、目录自动打包 |
+| **进度可视化** | 传输列表实时进度、速度，可随时取消 |
+
+<div align="center">
+<img src="docs/assets/link-portal.png" width="86" alt="边缘传送门">
+<img src="docs/assets/settings-link-transfer.png" width="720" alt="传输列表">
+</div>
+
+### ⏰ 下班提醒
+
+| 能力 | 说明 |
+| --- | --- |
+| **多时间点 + 工作日** | 例如 17:55 收拾工位、18:00 打卡；周一至周日任意组合 |
+| **全屏提醒** | 毛玻璃卡片 + 实时时钟 + 今日工时进度环 + 下班彩带 |
+| **7 套主题 / 3 种动效** | 极光、落日、午夜、深海、森林、玫瑰、极简；极光流体 / 星尘粒子 / 静谧 |
+| **桌面挂件** | 8 套猫咪装扮（晨间咖啡、午间打盹、午后期待、晚间庆祝、深夜睡帽、雨天、寒冷、酷暑），自动感知时间与天气 |
+| **贪睡 / 自动关闭 / 提示音** | 「再忙 5 分钟」、N 秒后自动关闭、快捷键 `Esc` `Enter` `S` |
+| **自定义文案与配色** | 标题、副标题、字体、字号、颜色、壁纸、遮罩浓度全部可调，实时预览 |
+| **补提醒** | 系统休眠/卡顿错过整分后，2 分钟内仍会提醒 |
+
+<div align="center">
+<img src="docs/assets/widget-morning.png" width="180"><img src="docs/assets/widget-afternoon.png" width="180"><img src="docs/assets/widget-evening.png" width="180"><img src="docs/assets/widget-rain.png" width="180">
+</div>
+
+### 🧩 还有这些
+
+- **开机自启**（注册表，免管理员权限）、**单实例守护**、**中英双语界面**
+- **配置自动迁移**：旧版扁平配置自动升级为新版结构
+- **绘制安全网**：任何绘制异常都不会让程序崩溃
+- **后台零负担**：调度器每秒只做几次整数比较；动效只在可见时运行
+
+---
+
+## 🚀 快速开始
+
+### 方式一：下载 EXE（推荐）
+
+前往 [Releases](https://github.com/383486041/workOut/releases) 下载 `WorkOut.exe`，双击即可运行（无需 Python）。
+
+### 方式二：源码运行
+
 ```bash
-python main.py
+git clone https://github.com/383486041/workOut.git
+cd workOut
+pip install -r requirements.txt
+python main.py            # 启动
+python main.py --preview  # 启动后立即预览全屏提醒
+python main.py --minimized
+```
+
+### 30 秒用上跨屏协作
+
+1. **主控端**（你面前这台）：设置 → 跨屏协作 → 启用 → 角色选「主控」，记下显示的局域网地址。
+2. **从机**（另一台电脑）：同样启用 → 角色选「从机」→ 在「局域网设备」里点主控的 **连接**（或手动填地址）。
+3. 把鼠标往屏幕右侧（可在「屏幕布局」里改）一直推 → 光标就「过去」了。
+4. 想传文件：把文件拖到屏幕边缘，看到传送门亮起后松手。
+
+> ⚠️ 如果另一台电脑上有以**管理员权限**运行的窗口，Windows 的 UIPI 会阻止注入 —— 请把 WorkOut 也以管理员身份运行。
+
+---
+
+## 📊 性能基准
+
+以下数据来自 `pytest tests/test_stress.py -s`（单机回环，Python 3.13 / Windows）：
+
+| 场景 | 指标 |
+| --- | --- |
+| JSON 控制帧编解码 | **428,000 帧/秒**（42.9 MB/s） |
+| 鼠标二进制帧 | **1,700,000 帧/秒** |
+| 边缘检测 | **1,175,000 次/秒** |
+| 4MB 单帧吞吐 | **269 MB/s** |
+| 64MB 文件传输（含 SHA-256 校验） | **129 MB/s** |
+| 40 个小文件并发 | **0.1 秒** |
+| 40 次传输后内存增长 | **771 KB**（无泄漏） |
+| 鼠标事件转发 | **373,000 事件/秒**，对端只收到合并后的最终位置 |
+| 三年分钟级调度模拟 | **782 次触发，与预期完全一致** |
+
+---
+
+## 🆚 和同类工具比
+
+| | WorkOut | Input Leap / Barrier | Mouse without Borders |
+| --- | :---: | :---: | :---: |
+| 共享鼠标键盘 | ✅ | ✅ | ✅ |
+| 剪贴板同步 | ✅ | ✅ | ✅ |
+| **拖文件到边缘即传输** | ✅ | ❌ | ✅ |
+| 局域网自动发现 | ✅ | ❌（需手动填 IP） | ✅ |
+| 配对码 | ✅ | ❌ | ❌ |
+| 准时下班提醒 + 桌面挂件 | ✅ | ❌ | ❌ |
+| 需要安装驱动 | ❌ | ❌ | ❌ |
+| 依赖 | 仅 PyQt6 | C++ / 需编译 | .NET |
+| 许可证 | MIT | GPL | 微软自有 |
+
+---
+
+## 🏗 架构
+
+```mermaid
+flowchart LR
+    subgraph 本机
+        H[低级鼠标/键盘钩子] --> S[会话状态机<br/>LOCAL / FORWARD / INJECT]
+        S -->|绝对坐标帧| T[TCP 传输<br/>读写线程 + 心跳 + 帧合并]
+        S --> I[SendInput 注入]
+        D[OLE 拖放目标<br/>边缘传送门] --> F[文件传输<br/>分片 + 确认 + SHA-256]
+        C[剪贴板轮询] --> S
+        F --> T
+    end
+    subgraph 对端
+        T <-->|TCP 24800| T2[对端传输层]
+        T2 --> S2[对端会话]
+        S2 --> I2[SendInput 注入]
+    end
+    U[UDP 广播发现<br/>24801] -.-> T2
+```
+
+- **协议**：长度前缀帧（`4B 长度 + 1B 类型 + 负载`），控制面走 JSON，鼠标走 8 字节二进制帧（绝对坐标，不漂移、不受指针加速影响）。
+- **线程模型**：钩子线程只做「是否吞掉事件」的判断；网络读写各一个线程；事件总线把内部事件搬运到 Qt 主线程。
+- **零依赖**：全部 Win32 调用通过 `ctypes` 完成，包括手工实现的 COM `IDropTarget`。
+
+📖 详细设计见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
+
+---
+
+## 🗂 项目结构
+
+```
+workOut/
+├── main.py                    # 入口：单实例、组件装配、信号编排
+├── app/
+│   ├── config.py              # 配置中心（嵌套结构 / 自动迁移 / 原子写入 / 订阅）
+│   ├── scheduler.py           # 调度引擎（纯逻辑 + Qt 包装，可快进压测）
+│   ├── weather.py             # 天气服务（wttr.in + 城市编码，离线缓存）
+│   ├── autostart.py           # 开机自启（注册表）
+│   ├── single_instance.py     # 单实例守护（命名管道）
+│   ├── i18n.py                # 中英双语
+│   ├── link/                  # 跨屏协作
+│   │   ├── protocol.py        # 线协议
+│   │   ├── transport.py       # TCP 连接 / 心跳 / 重连 / 事件总线
+│   │   ├── discovery.py       # UDP 广播发现
+│   │   ├── edge.py            # 边缘检测与坐标映射（纯逻辑）
+│   │   ├── hooks.py           # 低级钩子 + 输入后端抽象
+│   │   ├── win_input.py       # SendInput 注入
+│   │   ├── clipboard.py       # 剪贴板（文本 + 文件）
+│   │   ├── files.py           # 文件分片传输
+│   │   ├── drop_target.py     # OLE IDropTarget（ctypes 手工实现）
+│   │   ├── session.py         # 会话状态机
+│   │   └── manager.py         # Qt 门面
+│   └── ui/                    # 界面
+│       ├── theme.py           # 设计系统
+│       ├── icons.py           # 内联 SVG 图标
+│       ├── components.py      # 开关/滑块/卡片/进度环/Toast…
+│       ├── effects.py         # 极光背景 / 星尘粒子 / 彩带
+│       ├── popup.py           # 全屏提醒
+│       ├── widget.py          # 桌面挂件
+│       ├── tray.py            # 系统托盘
+│       ├── link_overlay.py    # 边缘传送门 + 模式提示
+│       ├── settings_window.py # 设置中心
+│       └── pages/             # 7 个设置页
+├── tests/                     # 170+ 用例：单测 / UI 冒烟 / 压测 / 平台实测
+├── tools/                     # 截图生成、资源压缩
+└── docs/                      # 官网与文档
 ```
 
 ---
 
-### 快捷操作指南：
-- **移动挂件**：按住鼠标左键拖拽挂件到桌面任意位置，松开即自动记忆。
-- **挂件菜单**：在挂件上点击鼠标右键，可选择锁定位置、始终置顶、隐藏挂件、打开设置等。
-- **打开设置**：双击桌面挂件或右下角托盘图标，均可呼出设置面板。
-- **开机自启**：在设置面板或托盘右键菜单中勾选“开机自启动”即可。
+## 🧪 开发
+
+```bash
+pip install -r requirements-dev.txt
+
+pytest                      # 全部用例（含压测）
+pytest -m "not slow"        # 跳过压测
+pytest tests/test_stress.py -s   # 只跑压测，输出基准数据
+
+python tools/screenshots.py       # 重新生成 docs/assets 截图
+python tools/optimize_assets.py   # 压缩挂件插画
+ruff check .                      # 代码风格
+```
+
+CI 会在 Windows 上跑完整测试套件（含真实的 SendInput / 低级钩子 / OLE 拖放 / 剪贴板用例）。
+
+---
+
+## ❓ FAQ
+
+**Q：被控端按 Esc 会怎样？** 会立即夺回控制权（安全阀），主控端光标回到边缘。
+
+**Q：为什么我的鼠标「过不去」？** ① 确认两台电脑在同一局域网且已连接；② 在「屏幕布局」里确认方向；③ 「边缘触发延时」调小可更灵敏。
+
+**Q：拖文件没反应？** 传送门只在拖拽顶到边缘时出现；若 0.7 秒内没有检测到 OLE 拖拽会自动收起。也可用「复制文件（Ctrl+C）→ 另一台电脑粘贴」的方式。
+
+**Q：会不会有数据上传？** 不会。所有数据只在你自己的局域网内点对点传输，代码里没有任何遥测。
+
+**Q：支持 macOS / Linux 吗？** 目前界面与输入注入都是 Windows 专用（Win32 API）。协议层是跨平台的，欢迎 PR。
+
+---
+
+## 🗺 路线图
+
+- [x] 跨屏鼠标 / 键盘 / 剪贴板
+- [x] 拖文件到屏幕边缘跨设备传输
+- [x] 局域网发现 + 配对码
+- [x] 7 套主题 + 8 套挂件装扮
+- [ ] 多设备（3 台以上）网格布局
+- [ ] TLS 加密传输
+- [ ] macOS / Linux 客户端
+- [ ] 主题市场（社区主题包）
+
+---
+
+## 🤝 贡献
+
+欢迎任何形式的贡献！请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [行为准则](CODE_OF_CONDUCT.md)。
+
+如果 WorkOut 帮到了你，**点一个 Star ⭐** 就是最大的支持 —— 这能让更多人发现它。
+
+## 📄 许可证
+
+[MIT](LICENSE) © workOut contributors
+
+## 🙏 致谢
+
+灵感来自 [Input Leap](https://github.com/input-leap/input-leap)、[Barrier](https://github.com/debauchee/barrier)、[Mouse without Borders](https://www.microsoft.com/en-us/garage/profiles/mousewithoutborders/) 等优秀项目。图标为项目内原创矢量，猫咪插画为项目内美术资源。

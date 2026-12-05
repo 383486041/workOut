@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="WorkOut logo">
+  <defs>
+    <linearGradient id="wo-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B8CFF"/>
+      <stop offset="0.55" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="wo-shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="30" fill="url(#wo-bg)"/>
+  <rect x="8" y="8" width="112" height="112" rx="30" fill="url(#wo-shine)"/>
+  <circle cx="64" cy="64" r="34" fill="#080E20" fill-opacity="0.24" stroke="#FFFFFF" stroke-width="7"/>
+  <line x1="64" y1="64" x2="64" y2="43" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/>
+  <line x1="64" y1="64" x2="64" y2="81" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="5.5" fill="#FFFFFF"/>
+</svg>

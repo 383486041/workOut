@@ -1,190 +1,212 @@
 # -*- coding: utf-8 -*-
-"""
-下班提醒助手 (Work-Off Reminder) - 程序主入口
-包含单实例管理、定时调度、全屏弹窗、桌面挂件及托盘常驻守护
-"""
-import sys
-import os
+"""WorkOut —— 准时下班提醒 + 跨设备协作（Windows 桌面应用）。
 
-# 确保当前目录位于 sys.path
+入口职责：单实例守护、组件装配、信号编排、优雅退出。
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import Qt
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PyQt6.QtCore import QTimer  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from app.config import ConfigManager
-from app.scheduler import ReminderScheduler
-from app.ui.popup import FullscreenPopup
-from app.ui.settings import SettingsDialog
-from app.ui.tray import TrayManager
-from app.ui.pet import DesktopPetWidget
-from app.weather import WeatherService
-from app.ui.assets import create_app_icon
+from app.config import ConfigStore  # noqa: E402
+from app.i18n import set_language, tr  # noqa: E402
+from app.link.manager import LinkManager  # noqa: E402
+from app.scheduler import ReminderScheduler  # noqa: E402
+from app.single_instance import SingleInstance  # noqa: E402
+from app.ui.assets import create_app_icon  # noqa: E402
+from app.ui.components import ToastManager  # noqa: E402
+from app.ui.link_overlay import LinkOverlayController  # noqa: E402
+from app.ui.popup import FullscreenPopup  # noqa: E402
+from app.ui.settings_window import SettingsWindow  # noqa: E402
+from app.ui.theme import app_font, build_qss  # noqa: E402
+from app.ui.tray import TrayManager  # noqa: E402
+from app.ui.widget import DesktopWidget  # noqa: E402
+from app.version import __version__  # noqa: E402
+from app.weather import WeatherService  # noqa: E402
 
-SERVER_PIPE_NAME = "WorkOffReminder_SingleInstance_Channel_v1"
 
-class WorkOffApp:
-    def __init__(self):
+class WorkOutApp:
+    """应用装配器。"""
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.args = args
         self.app = QApplication(sys.argv)
-        # 保证关闭所有窗口后应用继续在托盘后台驻留
         self.app.setQuitOnLastWindowClosed(False)
-        self.app.setWindowIcon(create_app_icon(32))
+        self.app.setApplicationName("WorkOut")
+        self.app.setApplicationVersion(__version__)
+        self.app.setWindowIcon(create_app_icon(64))
+        self.app.setFont(app_font(10))
+        self.app.setStyleSheet(build_qss())
 
-        # 单实例防重复运行检测
-        if self._check_existing_instance():
+        self.single = SingleInstance()
+        if not self.single.try_acquire():
+            print("WorkOut 已在运行，已唤醒现有实例。")
             sys.exit(0)
 
-        # 1. 初始化配置管理器
-        self.config_mgr = ConfigManager()
+        self.config = ConfigStore()
+        set_language(str(self.config.get("system.language") or "zh_CN"))
 
-        # 2. 初始化调度器
-        self.scheduler = ReminderScheduler(self.config_mgr)
+        self.toasts = ToastManager()
+        self.scheduler = ReminderScheduler(self.config)
+        cache_path = os.path.join(os.path.dirname(self.config.path) or BASE_DIR, "weather.json")
+        self.weather = WeatherService(
+            city=str(self.config.get("widget.weather_city") or "南京浦口"),
+            city_code=str(self.config.get("widget.weather_code") or ""),
+            cache_path=cache_path,
+        )
+        self.link = LinkManager(self.config)
+        self.popup = FullscreenPopup(self.config, self.scheduler)
+        self.widget = DesktopWidget(self.config, self.scheduler, self.weather)
+        self.tray = TrayManager(self.config, self.scheduler, self.link)
+        self.window = SettingsWindow(
+            self.config, self.scheduler, self.weather, self.link, self.tray
+        )
+        self.overlay = LinkOverlayController(self.link, self.config, self.toasts)
 
-        # 3. 初始化全屏弹窗
-        self.popup = FullscreenPopup(self.config_mgr)
+        self._bind()
+        self.single.listen(self._show_settings)
+        self._unsubscribe = self.config.subscribe(self._on_config_changed)
 
-        # 4. 初始化天气服务 (南京浦口区)
-        self.weather = WeatherService()
+    # ------------------------------------------------------------------ #
+    def _bind(self) -> None:
+        self.scheduler.triggered.connect(self._on_reminder)
+        self.popup.snooze_requested.connect(self._on_snooze)
+        self.popup.closed.connect(self.tray.update_tooltip)
 
-        # 5. 初始化桌面宠物挂件 (猫咪趴牌造型 + 倒计时 + 天气)
-        self.pet = DesktopPetWidget(self.config_mgr, self.scheduler, self.weather)
-
-        # 6. 初始化设置窗口 (现代控制中心)
-        self.settings_dialog = SettingsDialog(self.config_mgr, scheduler=self.scheduler, weather_service=self.weather)
-
-        # 7. 初始化托盘管理器
-        self.tray = TrayManager(self.config_mgr, self.scheduler)
-
-        # 绑定事件信号
-        self._bind_signals()
-
-        # 启动单实例本地服务端
-        self._start_ipc_server()
-
-    def _check_existing_instance(self) -> bool:
-        """检查是否已有实例运行，若有则向其发送激活信号后返回 True"""
-        socket = QLocalSocket()
-        socket.connectToServer(SERVER_PIPE_NAME)
-        if socket.waitForConnected(500):
-            socket.write(b"SHOW_SETTINGS")
-            socket.waitForBytesWritten(1000)
-            socket.disconnectFromServer()
-            return True
-        return False
-
-    def _start_ipc_server(self):
-        """开启本地 IPC 服务，用于接收后续启动请求"""
-        self.ipc_server = QLocalServer(self.app)
-        self.ipc_server.removeServer(SERVER_PIPE_NAME)
-        self.ipc_server.listen(SERVER_PIPE_NAME)
-        self.ipc_server.newConnection.connect(self._handle_ipc_connection)
-
-    def _handle_ipc_connection(self):
-        client = self.ipc_server.nextPendingConnection()
-        if client:
-            client.waitForReadyRead(500)
-            cmd = client.readAll().data().decode("utf-8")
-            if "SHOW_SETTINGS" in cmd:
-                self._show_settings()
-            client.disconnectFromServer()
-
-    def _bind_signals(self):
-        # 定时器触发 -> 打开全屏弹窗
-        self.scheduler.trigger_reminder.connect(self._on_reminder_triggered)
-
-        # 弹窗点击稍后提醒 -> 调度器添加贪睡目标
-        self.popup.snooze_requested.connect(self._on_snooze_requested)
-
-        # 托盘菜单联动
         self.tray.open_settings_requested.connect(self._show_settings)
-        self.tray.test_popup_requested.connect(self._trigger_test_popup)
-        self.tray.toggle_pet_requested.connect(self._on_toggle_pet)
-        self.tray.exit_requested.connect(self._exit_app)
+        self.tray.preview_requested.connect(self._preview)
+        self.tray.widget_toggled.connect(self._on_widget_toggled)
+        self.tray.pause_toggled.connect(self._on_pause_toggled)
+        self.tray.link_toggled.connect(self._on_link_toggled)
+        self.tray.exit_requested.connect(self._exit)
 
-        # 桌面挂件联动
-        self.pet.open_settings_requested.connect(self._show_settings)
-        self.pet.test_popup_requested.connect(self._trigger_test_popup)
-        self.pet.exit_requested.connect(self._exit_app)
+        self.widget.open_settings_requested.connect(self._show_settings)
+        self.widget.preview_requested.connect(self._preview)
+        self.widget.exit_requested.connect(self._exit)
 
-        # 设置窗口事件
-        self.settings_dialog.config_saved.connect(self._on_config_saved)
-        self.settings_dialog.test_requested.connect(self._trigger_test_popup)
+        self.window.preview_requested.connect(self._preview)
+        self.window.closed.connect(self.tray.update_tooltip)
 
-    def _on_reminder_triggered(self, time_desc: str):
-        """下班闹钟到达，弹出全屏提醒"""
-        self.popup.trigger_popup()
+        self.link.state_changed.connect(self._on_link_state)
+        self.link.peer_changed.connect(lambda _p: self.tray.update_tooltip())
+        self.link.notification.connect(self.tray.notify)
+
+    # ------------------------------------------------------------------ #
+    def _on_reminder(self, reason: str) -> None:
+        self.popup.trigger()
         self.tray.update_tooltip()
+        self.tray.notify(tr("reminder_fired"), reason)
 
-    def _on_snooze_requested(self, minutes: int):
-        """稍后提醒请求"""
-        self.scheduler.add_snooze(minutes)
+    def _on_snooze(self, minutes: int) -> None:
+        target = self.scheduler.add_snooze(minutes)
         self.tray.update_tooltip()
-        self.tray.show_message("稍后提醒", f"已为您设置 {minutes} 分钟后再次提醒")
+        self.tray.notify(tr("reminder_snooze"), tr("reminder_snoozed", minutes=minutes))
+        self.toasts.show(tr("reminder_snooze"), target.strftime("%H:%M:%S"), "timer")
 
-    def _show_settings(self):
-        """显示设置窗口"""
-        self.settings_dialog.load_from_config()
-        self.settings_dialog.show()
-        self.settings_dialog.raise_()
-        self.settings_dialog.activateWindow()
+    def _show_settings(self) -> None:
+        self.window.show_window()
 
-    def _trigger_test_popup(self):
-        """测试全屏预览"""
-        self.popup.trigger_popup()
+    def _preview(self) -> None:
+        self.popup.trigger()
 
-    def _on_toggle_pet(self, checked: bool):
-        """切换桌宠挂件显示状态"""
-        if checked:
-            self.pet.show()
+    def _on_widget_toggled(self, enabled: bool) -> None:
+        if enabled:
+            self.widget.apply_config()
+            self.widget.show()
         else:
-            self.pet.hide()
+            self.widget.hide()
 
-    def _on_config_saved(self):
-        """配置更新后刷新各组件"""
-        self.popup.apply_styles()
-        self.pet.override_theme = self.config_mgr.get("pet_override_theme", "auto")
-        self.pet.apply_styles()
-        self.pet._refresh_content()
-        if self.config_mgr.get("show_pet", True):
-            self.pet.show()
+    def _on_pause_toggled(self, paused: bool) -> None:
+        self.scheduler.set_paused(paused)
+
+    def _on_link_toggled(self, enabled: bool) -> None:
+        if enabled:
+            self.link.start()
         else:
-            self.pet.hide()
-        self.tray.sync_pet_checkbox()
-        self.tray.sync_autostart_checkbox()
-        self.tray.update_tooltip()
-        self.tray.show_message("设置已保存", "提醒配置与样式已即时生效")
+            self.link.stop()
 
-    def _exit_app(self):
-        """优雅退出"""
-        self.scheduler.stop()
-        if hasattr(self, "ipc_server"):
-            self.ipc_server.close()
-        self.app.quit()
+    def _on_link_state(self, state: str) -> None:
+        self.tray.set_link_state(state)
+        self.widget.set_link_state(state, (self.link.peer or {}).get("name", ""))
 
-    def run(self):
-        # 显示托盘图标并启动调度
+    def _on_config_changed(self, key: str, _value) -> None:  # noqa: ANN001
+        if key.startswith("widget.") or key == "*":
+            self.widget.apply_config()
+            if bool(self.config.get("widget.enabled", True)):
+                if not self.widget.isVisible():
+                    self.widget.show()
+            else:
+                self.widget.hide()
+        if key.startswith("appearance.") or key.startswith("reminder.") or key == "*":
+            self.popup.apply_config()
+        if key.startswith("system.language") or key == "*":
+            set_language(str(self.config.get("system.language") or "zh_CN"))
+        if key.startswith("link.") or key == "*":
+            self.link.apply_config()
+        self.tray.sync_all()
+
+    # ------------------------------------------------------------------ #
+    def run(self) -> int:
         self.tray.show()
         self.scheduler.start()
         self.weather.start()
 
-        # 根据配置决定是否在桌面展示挂件
-        if self.config_mgr.get("show_pet", True):
-            self.pet.show()
+        if bool(self.config.get("widget.enabled", True)):
+            self.widget.show()
+        if bool(self.config.get("link.enabled", False)):
+            self.link.start()
 
-        # 启动时气泡提示
-        self.tray.show_message(
-            "下班提醒助手已启动", 
-            "正在后台守护您的下班时间，双击托盘图标或桌宠挂件可进行个性化设置。"
-        )
+        if self.args.preview:
+            QTimer.singleShot(400, self._preview)
+        elif not self.args.minimized:
+            QTimer.singleShot(200, self._show_settings)
 
+        self.tray.notify(tr("reminder_start_title"), tr("reminder_start_body"))
         return self.app.exec()
 
-def main():
-    app_instance = WorkOffApp()
-    sys.exit(app_instance.run())
+    def _exit(self) -> None:
+        try:
+            self.scheduler.stop()
+            self.link.stop()
+            self.single.close()
+            if self._unsubscribe:
+                self._unsubscribe()
+        except Exception:  # noqa: BLE001
+            pass
+        self.app.quit()
+
+
+def parse_args(argv) -> argparse.Namespace:  # noqa: ANN001
+    parser = argparse.ArgumentParser(prog="workout", description="WorkOut — 准时下班 + 跨屏协作")
+    parser.add_argument("--minimized", action="store_true", help="启动时不显示设置窗口")
+    parser.add_argument("--preview", action="store_true", help="启动后立即预览全屏提醒")
+    parser.add_argument("--version", action="version", version=f"WorkOut {__version__}")
+    return parser.parse_args(argv)
+
+
+def main() -> int:
+    args = parse_args(sys.argv[1:])
+    try:
+        app = WorkOutApp(args)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        print(f"[workout] 启动失败: {exc}")
+        try:
+            QMessageBox.critical(None, "WorkOut", f"启动失败：{exc}")
+        except Exception:  # noqa: BLE001
+            pass
+        return 1
+    return app.run()
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

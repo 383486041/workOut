@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 💬 使用问题 / 讨论
+    url: https://github.com/383486041/workOut/discussions
+    about: 不确定是不是 Bug？先到 Discussions 里聊聊
+  - name: 📖 文档与官网
+    url: https://383486041.github.io/workOut/
+    about: 使用说明、架构设计与协议文档

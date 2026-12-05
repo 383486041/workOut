@@ -1,88 +1,152 @@
 # -*- coding: utf-8 -*-
-"""
-视觉资源与图标生成模块
-使用 QPainter 动态绘制矢量级清晰图标，无需依赖外部图片文件
-"""
-from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor, QPen, QBrush, QLinearGradient, QFont
-from PyQt6.QtCore import Qt, QPointF, QRectF
+"""静态资源：挂件插画、应用图标。
 
-GRADIENT_PRESETS = {
-    "sunset": {
-        "name": "落日余晖 (Sunset)",
-        "stops": [(0.0, "#FA709A"), (1.0, "#FEE140")],
-        "desc": "活力温暖的橙红与明黄渐变"
-    },
-    "aurora": {
-        "name": "极光梦境 (Aurora)",
-        "stops": [(0.0, "#30CFD0"), (1.0, "#330867")],
-        "desc": "深邃清新的青绿至幽蓝渐变"
-    },
-    "midnight": {
-        "name": "午夜星空 (Midnight)",
-        "stops": [(0.0, "#0F2027"), (0.5, "#203A43"), (1.0, "#2C5364")],
-        "desc": "沉稳深邃的商务蓝黑渐变"
-    },
-    "ocean": {
-        "name": "蔚蓝深海 (Ocean)",
-        "stops": [(0.0, "#2E3192"), (1.0, "#1BFFFF")],
-        "desc": "清澈透亮的深蓝与青蓝渐变"
-    },
-    "lavender": {
-        "name": "薰衣草幻境 (Lavender)",
-        "stops": [(0.0, "#667EEA"), (1.0, "#764BA2")],
-        "desc": "优雅现代的靛紫梦幻渐变"
-    }
-}
+资源路径同时兼容「源码运行」与「PyInstaller 打包」两种形态。
+"""
+from __future__ import annotations
+
+import os
+import sys
+from typing import Dict
+
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import (
+    QBrush,
+    QColor,
+    QIcon,
+    QLinearGradient,
+    QPainter,
+    QPen,
+    QPixmap,
+)
+
+PET_THEMES = ("morning", "noon", "afternoon", "evening", "night", "rain", "cold", "hot")
+
+_CACHE: Dict[str, QPixmap] = {}
+
+
+def resource_root() -> str:
+    """资源根目录（打包后位于 ``sys._MEIPASS``）。"""
+    if getattr(sys, "frozen", False):
+        base = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+        return os.path.join(base, "app", "resources")
+    # 源码运行：app/ui/assets.py → app/resources
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources")
+
+
+def resource_path(*parts: str) -> str:
+    return os.path.join(resource_root(), *parts)
+
+
+def pet_pixmap(theme: str) -> QPixmap:
+    """按装扮名读取猫咪挂件插画（带缓存，缺失时回退到午后款）。"""
+    theme = theme if theme in PET_THEMES else "afternoon"
+    if theme in _CACHE:
+        return _CACHE[theme]
+    path = resource_path("pets", f"pet_{theme}.png")
+    pixmap = QPixmap(path)
+    if pixmap.isNull():
+        fallback = resource_path("pets", "pet_afternoon.png")
+        pixmap = QPixmap(fallback)
+    _CACHE[theme] = pixmap
+    return pixmap
+
+
+def clear_cache() -> None:
+    _CACHE.clear()
+
 
 def create_app_icon(size: int = 64) -> QIcon:
-    """动态生成精致的现代托盘与窗口图标（时钟与下班落日主题）"""
+    """应用图标：渐变圆角方块 + 指向 18:00 的表盘。"""
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
-
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-    # 1. 绘制圆角背景渐变卡片
-    rect = QRectF(2, 2, size - 4, size - 4)
-    gradient = QLinearGradient(0, 0, size, size)
-    gradient.setColorAt(0.0, QColor("#FF6B6B"))  # 珊瑚红
-    gradient.setColorAt(1.0, QColor("#FFA07A"))  # 暖橙
-    painter.setBrush(QBrush(gradient))
+    rect = QRectF(size * 0.06, size * 0.06, size * 0.88, size * 0.88)
+    gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    gradient.setColorAt(0.0, QColor("#5B8CFF"))
+    gradient.setColorAt(0.55, QColor("#3B82F6"))
+    gradient.setColorAt(1.0, QColor("#22D3EE"))
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawRoundedRect(rect, size * 0.28, size * 0.28)
+    painter.setBrush(QBrush(gradient))
+    painter.drawRoundedRect(rect, size * 0.26, size * 0.26)
 
-    # 2. 绘制白色时钟圆盘轮廓
+    # 高光
+    highlight = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    highlight.setColorAt(0.0, QColor(255, 255, 255, 70))
+    highlight.setColorAt(0.5, QColor(255, 255, 255, 0))
+    painter.setBrush(QBrush(highlight))
+    painter.drawRoundedRect(rect, size * 0.26, size * 0.26)
+
     center = QPointF(size / 2.0, size / 2.0)
-    clock_radius = size * 0.32
-    clock_pen = QPen(QColor(255, 255, 255, 230))
-    clock_pen.setWidthF(max(2.0, size * 0.065))
-    clock_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    painter.setPen(clock_pen)
-    painter.setBrush(QBrush(QColor(0, 0, 0, 40)))
-    painter.drawEllipse(center, clock_radius, clock_radius)
+    radius = size * 0.27
+    ring = QPen(QColor(255, 255, 255, 240))
+    ring.setWidthF(max(1.6, size * 0.055))
+    ring.setCapStyle(Qt.PenCapStyle.RoundCap)
+    painter.setPen(ring)
+    painter.setBrush(QBrush(QColor(8, 14, 32, 60)))
+    painter.drawEllipse(center, radius, radius)
 
-    # 3. 绘制时针与分针（指示 18:00 / 6点钟方向）
-    # 分针指向上方 12 点
-    minute_hand_pen = QPen(QColor(255, 255, 255, 240))
-    minute_hand_pen.setWidthF(max(1.8, size * 0.055))
-    minute_hand_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    painter.setPen(minute_hand_pen)
-    painter.drawLine(center, QPointF(center.x(), center.y() - clock_radius * 0.65))
+    # 分针指向 12，时针指向 6（18:00）
+    hand = QPen(QColor(255, 255, 255, 250))
+    hand.setWidthF(max(1.4, size * 0.05))
+    hand.setCapStyle(Qt.PenCapStyle.RoundCap)
+    painter.setPen(hand)
+    painter.drawLine(center, QPointF(center.x(), center.y() - radius * 0.62))
+    hour = QPen(QColor(255, 255, 255, 255))
+    hour.setWidthF(max(1.8, size * 0.065))
+    hour.setCapStyle(Qt.PenCapStyle.RoundCap)
+    painter.setPen(hour)
+    painter.drawLine(center, QPointF(center.x(), center.y() + radius * 0.5))
 
-    # 时针指向下方 6 点 (18:00)
-    hour_hand_pen = QPen(QColor(255, 255, 255, 255))
-    hour_hand_pen.setWidthF(max(2.2, size * 0.075))
-    hour_hand_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    painter.setPen(hour_hand_pen)
-    painter.drawLine(center, QPointF(center.x(), center.y() + clock_radius * 0.5))
-
-    # 中心小圆点
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(QColor("#FFFFFF")))
-    painter.drawEllipse(center, max(1.5, size * 0.05), max(1.5, size * 0.05))
-
+    painter.drawEllipse(center, max(1.2, size * 0.045), max(1.2, size * 0.045))
     painter.end()
 
-    icon = QIcon()
-    icon.addPixmap(pixmap)
-    return icon
+    result = QIcon()
+    result.addPixmap(pixmap)
+    return result
+
+
+def create_tray_icon(state: str = "idle", size: int = 32) -> QIcon:
+    """托盘图标：``idle`` / ``active``（跨屏已连接）两种状态。"""
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    rect = QRectF(2, 2, size - 4, size - 4)
+    gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    if state == "active":
+        gradient.setColorAt(0.0, QColor("#34D399"))
+        gradient.setColorAt(1.0, QColor("#22D3EE"))
+    else:
+        gradient.setColorAt(0.0, QColor("#5B8CFF"))
+        gradient.setColorAt(1.0, QColor("#22D3EE"))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(gradient))
+    painter.drawRoundedRect(rect, size * 0.26, size * 0.26)
+
+    center = QPointF(size / 2.0, size / 2.0)
+    pen = QPen(QColor(255, 255, 255, 245))
+    pen.setWidthF(max(1.5, size * 0.07))
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    painter.setPen(pen)
+    radius = size * 0.26
+    painter.drawLine(center, QPointF(center.x(), center.y() - radius * 0.6))
+    painter.drawLine(center, QPointF(center.x(), center.y() + radius * 0.45))
+    painter.setBrush(QBrush(QColor("#FFFFFF")))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawEllipse(center, max(1.0, size * 0.05), max(1.0, size * 0.05))
+    painter.end()
+
+    result = QIcon()
+    result.addPixmap(pixmap)
+    return result
+
+
+def font_family_available(family: str) -> bool:
+    from PyQt6.QtGui import QFontDatabase
+
+    return family in QFontDatabase.families()
