@@ -21,7 +21,7 @@ from PyQt6.QtGui import (
 )
 
 PET_THEMES = ("morning", "noon", "afternoon", "evening", "night", "rain", "cold", "hot")
-SKIN_ART_KEYS = ("comic", "manga", "pop")
+SKIN_ART_KEYS = ("comic", "manga", "pop", "pixel")
 
 _CACHE: Dict[str, QPixmap] = {}
 

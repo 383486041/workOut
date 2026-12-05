@@ -26,7 +26,7 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 1. **准时下班** —— 到点全屏提醒，桌面挂件实时倒计时，8 套猫咪装扮随时间和天气自动切换。
 2. **跨屏协作** —— 一套鼠标键盘控制两台电脑；**把文件拖到屏幕边缘，松手就传到另一台电脑**。
 3. **健康** —— 久坐提醒、喝水提醒，以及基于体重/活动量/气温/摄入量的**身体水分（脱水）评估**。
-4. **4 套皮肤** —— 玻璃拟态 / 美漫风 / 黑白日漫 / 波普糖果，一键切换整套视觉。
+4. **5 套皮肤** —— 玻璃拟态 / 美漫风 / 黑白日漫 / 波普糖果 / 像素风，一键切换整套视觉。
 
 > 零额外依赖：除 PyQt6 外全部基于 `ctypes` 直接调用 Win32 API（SendInput / 低级钩子 / OLE 拖放），不装驱动、不装运行库。
 
@@ -108,6 +108,7 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 | **美漫风** | 黄蓝撞色美漫全屏插画、粗黑墨线、硬投影、对话气泡、按压下沉按钮、披风橘猫挂件 |
 | **黑白日漫** | 纯黑白少年漫分镜插画、G 笔集中线、细腻网点纸、日漫猫挂件 |
 | **波普糖果** | 原宿波普糖果插画、高饱和波点、深紫墨线、爱心墨镜糖果猫挂件 |
+| **像素风** | 16-bit 复古日落像素天际线、锐利零圆角 RPG 对话框、硬投影、蓝巾像素猫挂件 |
 
 皮肤会同时作用于**全屏提醒、桌面挂件（定制透明漫画猫插画）、设置中心与健康提醒卡片**。
 
@@ -117,9 +118,12 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 <img src="docs/assets/popup-manga.png" width="410" alt="黑白日漫">
 <img src="docs/assets/popup-pop.png" width="410" alt="波普糖果">
 <br>
+<img src="docs/assets/popup-pixel.png" width="820" alt="像素风">
+<br>
 <img src="docs/assets/widget-comic.png" width="200" alt="漫画猫挂件">
 <img src="docs/assets/widget-manga.png" width="200" alt="日漫猫挂件">
 <img src="docs/assets/widget-pop.png" width="200" alt="波普猫挂件">
+<img src="docs/assets/widget-pixel.png" width="200" alt="像素猫挂件">
 </div>
 
 ### 🧩 还有这些

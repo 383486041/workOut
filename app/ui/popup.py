@@ -287,7 +287,7 @@ class FullscreenPopup(QWidget):
         if skin_obj.bubble:
             self.title_bubble.setMinimumHeight(104)
             self.title_bubble.set_style(
-                skin_obj.bubble_bg, skin_obj.border, skin_obj.border_width, max(6, skin_obj.radius)
+                skin_obj.bubble_bg, skin_obj.border, skin_obj.border_width, (0 if skin_obj.radius == 0 else max(6, skin_obj.radius))
             )
             self.title_bubble.set_color(skin_obj.bubble_text)
         else:
@@ -347,7 +347,7 @@ class FullscreenPopup(QWidget):
         self.btn_snooze.setText(tr("reminder_later", minutes=snooze))
         self._snooze_minutes = snooze
         if comic:
-            btn_r = max(4, skin_obj.radius - 4)
+            btn_r = 0 if skin_obj.radius == 0 else max(4, skin_obj.radius - 4)
             self.btn_confirm.set_colors(skin_obj.accent, skin_obj.on_accent,
                                         skin_obj.border, 3, 5, btn_r)
             self.btn_snooze.set_colors(skin_obj.surface, skin_obj.text,

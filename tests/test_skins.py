@@ -14,6 +14,7 @@ from app.ui.skins import (  # noqa: E402
     COMIC,
     GLASS,
     MANGA,
+    PIXEL,
     POP,
     SKINS,
     ComicButton,
@@ -61,7 +62,9 @@ def ctx(tmp_path, qapp):
 
 
 def test_skin_registry():
-    assert set(SKINS) == {"glass", "comic", "manga", "pop"}
+    assert set(SKINS) == {"glass", "comic", "manga", "pop", "pixel"}
+    assert skin("pixel") is PIXEL
+    assert PIXEL.radius == 0
     assert skin(None) is GLASS
     assert skin("nope") is GLASS
     assert skin("comic") is COMIC
@@ -94,6 +97,7 @@ def test_drawing_primitives(qapp):
     paint_comic_background(painter, 400, 300, "speedlines", "#FFD60A", "#111111")
     paint_comic_background(painter, 400, 300, "screentone", "#FFFFFF", "#000000")
     paint_comic_background(painter, 400, 300, "pop", "#FF4D8D", "#FF4D8D")
+    paint_comic_background(painter, 400, 300, "pixel", "#29ADFF", "#1D1A2F")
     painter.end()
     assert not pixmap.isNull()
 
@@ -145,7 +149,7 @@ def test_widget_with_every_skin(ctx):
             assert not widget.grab().isNull()
         # 紧凑模式
         ctx["config"].set("widget.compact", True, notify=False)
-        for key in ("comic", "manga", "pop"):
+        for key in ("comic", "manga", "pop", "pixel"):
             ctx["config"].set("appearance.skin", key, notify=False)
             widget.apply_config()
             widget.refresh()
@@ -201,6 +205,9 @@ def test_comic_background_modes(ctx):
     assert not background.grab().isNull()
     background.set_skin("pop", "#FF4D8D", "#FF4D8D")
     assert background._mode == "pop"
+    assert not background.grab().isNull()
+    background.set_skin("pixel", "#29ADFF", "#1D1A2F")
+    assert background._mode == "pixel"
     assert not background.grab().isNull()
     background.set_skin("glass")
     assert background._mode == "aurora"

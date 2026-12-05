@@ -46,6 +46,7 @@ SKIN_PET_BOUNDS = {
     "comic": QRectF(26, 140, 208, 54),
     "manga": QRectF(24, 128, 212, 68),
     "pop": QRectF(44, 128, 172, 58),
+    "pixel": QRectF(28, 138, 204, 54),
 }
 
 # 各装扮在 260×212 基准尺寸下的铭牌安全区（避开插画中的挂钟/咖啡杯/围巾等元素）
@@ -299,6 +300,11 @@ class DesktopWidget(QWidget):
             painter.drawText(cd_rect.translated(1.5 * s, 1.5 * s), Qt.AlignmentFlag.AlignCenter, self._countdown)
             painter.setPen(QColor("#2E114D"))
             painter.drawText(cd_rect, Qt.AlignmentFlag.AlignCenter, self._countdown)
+        elif skin_obj.key == "pixel":
+            painter.setPen(QColor("#FFE066"))
+            painter.drawText(cd_rect.translated(1.5 * s, 1.5 * s), Qt.AlignmentFlag.AlignCenter, self._countdown)
+            painter.setPen(QColor("#1D1A2F"))
+            painter.drawText(cd_rect, Qt.AlignmentFlag.AlignCenter, self._countdown)
         else:
             painter.setPen(QColor("#0D0D0D"))
             painter.drawText(cd_rect, Qt.AlignmentFlag.AlignCenter, self._countdown)
@@ -311,14 +317,15 @@ class DesktopWidget(QWidget):
         bar_rect = QRectF(bar_x, bar_y, bar_w, bar_h)
         painter.setPen(QPen(QColor(skin_obj.border), max(1.3, 1.8 * s)))
         painter.setBrush(QBrush(QColor("#FFFFFF")))
-        painter.drawRoundedRect(bar_rect, bar_h / 2.0, bar_h / 2.0)
+        bar_r = 0.0 if skin_obj.radius == 0 else bar_h / 2.0
+        painter.drawRoundedRect(bar_rect, bar_r, bar_r)
         if self._progress > 0.01:
             inner_pad = 1.0 * s
             fill_w = max(bar_h, (bar_w - inner_pad * 2) * max(0.0, min(1.0, self._progress)))
             fill = QRectF(bar_x + inner_pad, bar_y + inner_pad, min(bar_w - inner_pad * 2, fill_w), bar_h - inner_pad * 2)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(QColor(skin_obj.accent)))
-            painter.drawRoundedRect(fill, bar_h / 2.0, bar_h / 2.0)
+            painter.drawRoundedRect(fill, bar_r, bar_r)
 
         # 4. 底部目标/提示文案
         font_sub = QFont("Microsoft YaHei UI", max(6, int((6.5 if narrow else 7.0) * s)))

@@ -120,13 +120,26 @@ POP = Skin(
     bubble_bg="#FFE66D", bubble_text="#2E114D",
 )
 
-SKINS: Dict[str, Skin] = {s.key: s for s in (GLASS, COMIC, MANGA, POP)}
+
+PIXEL = Skin(
+    key="pixel", name_zh="像素风", name_en="Pixel",
+    bg="#F2ECE0", surface="#FFFDF7", surface_2="#E9DFCC", surface_3="#DDD0B8",
+    text="#1D1A2F", text_dim="#504A6E", text_faint="#7B7499",
+    accent="#E63946", accent_2="#29ADFF", border="#1D1A2F",
+    border_width=4, radius=0, hard_shadow=True, shadow_offset=(8, 8),
+    background="pixel", halftone=False, speed_lines=False, bubble=True,
+    outline_text=True, card_bg="#FFFDF7", on_accent="#FFFFFF", dot_color="#1D1A2F",
+    bubble_bg="#FFE066", bubble_text="#1D1A2F",
+)
+
+SKINS: Dict[str, Skin] = {s.key: s for s in (GLASS, COMIC, MANGA, POP, PIXEL)}
 DEFAULT_SKIN = "glass"
 
 _MODE_TO_SKIN = {
     "speedlines": "comic",
     "screentone": "manga",
     "pop": "pop",
+    "pixel": "pixel",
 }
 
 
@@ -147,7 +160,7 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
     bw = s.border_width
     bw_sub = max(1, bw - 1) if s.key == "glass" else max(2, bw - 1)
     radius = s.radius
-    radius_sm = max(3, radius - 6)
+    radius_sm = 0 if radius == 0 else max(3, radius - 6)
     border = s.border
     accent_grad = (
         f"qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {s.accent}, stop:1 {s.accent_2})"
@@ -467,7 +480,10 @@ class SpeechBubble(QWidget):
         h = max(40.0, self.height() - self._shadow)
         body = QRectF(bw / 2.0 + dx, bw / 2.0 + dy, w - bw, h - tail_h - bw / 2.0)
         path = QPainterPath()
-        path.addRoundedRect(body, self._radius, self._radius)
+        if self._radius <= 0:
+            path.addRect(body)
+        else:
+            path.addRoundedRect(body, self._radius, self._radius)
         tail = QPainterPath()
         tx = body.left() + body.width() * 0.24
         tail.moveTo(tx, body.bottom() - 2)
@@ -647,6 +663,21 @@ def paint_comic_background(painter: QPainter, w: int, h: int, mode: str,
                 painter, rect, "#0D0D0D", count=40, inner=0.56, width=2.8,
                 phase=phase * 0.14, alpha=20, seed=23,
             )
+        elif mode == "pixel":
+            # 轻量像素闪烁星点（位于顶部夜空，保持复古 RPG 呼吸感）
+            painter.save()
+            painter.setPen(Qt.PenStyle.NoPen)
+            rng = random.Random(16)
+            for idx in range(18):
+                sx_p = rng.uniform(0.05, 0.95) * w
+                sy_p = rng.uniform(0.04, 0.28) * h
+                pulse = 0.4 + 0.6 * math.sin(phase * 2.2 + idx * 1.1)
+                a = int(170 * max(0.0, pulse))
+                painter.setBrush(QColor(255, 248, 200, a))
+                px = int(sx_p // 4) * 4
+                py = int(sy_p // 4) * 4
+                painter.drawRect(px, py, 4, 4)
+            painter.restore()
         return
 
     # 兜底矢量背景（资源缺失时依然保持明快干净）
@@ -681,3 +712,10 @@ def paint_comic_background(painter: QPainter, w: int, h: int, mode: str,
             falloff=lambda x, y: 0.45 + 0.55 * math.sin((x + y) / 90.0 + phase),
         )
         draw_halftone(painter, rect, "#2DD4E8", spacing=46, max_radius=9, angle=1.1, alpha=36)
+
+    elif mode == "pixel":
+        gradient = QLinearGradient(0, 0, 0, h)
+        gradient.setColorAt(0.0, QColor("#1D1A3B"))
+        gradient.setColorAt(0.55, QColor("#7B4B94"))
+        gradient.setColorAt(1.0, QColor("#F4A261"))
+        painter.fillRect(rect, QBrush(gradient))
