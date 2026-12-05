@@ -100,6 +100,8 @@ POPUP_THEMES: Dict[str, PopupTheme] = {
     "ocean": PopupTheme("ocean", "深海", "Ocean", ("#021420", "#0A4A66", "#0284C7"), "#67E8F9", "#38BDF8"),
     "forest": PopupTheme("forest", "森林", "Forest", ("#041F17", "#0C4A2F", "#059669"), "#A7F3D0", "#34D399"),
     "rose": PopupTheme("rose", "玫瑰", "Rose", ("#1F0716", "#6B1B3D", "#E11D48"), "#FDA4AF", "#FB7185"),
+    "galaxy": PopupTheme("galaxy", "星河", "Galaxy", ("#04030F", "#1B1147", "#4C1D95"), "#C4B5FD", "#818CF8"),
+    "ink": PopupTheme("ink", "水墨", "Ink", ("#0A0A0A", "#1A1A1A", "#2E2E2E"), "#F5F5F4", "#A8A29E"),
     "mono": PopupTheme("mono", "极简", "Mono", ("#070707", "#131313", "#232323"), "#E5E7EB", "#9CA3AF"),
 }
 

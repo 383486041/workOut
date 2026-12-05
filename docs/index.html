@@ -218,6 +218,7 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
         <a href="#features">特性</a>
         <a href="#link">跨屏协作</a>
         <a href="#reminder">下班提醒</a>
+        <a href="#health">健康</a>
         <a href="#bench">性能</a>
         <a href="#start">快速开始</a>
         <a href="#faq">FAQ</a>
@@ -237,9 +238,9 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
     <div class="pill"><span class="dot"></span> v2.0 · 全新跨屏协作内核 · 仅依赖 PyQt6</div>
     <h1>准时下班，<span class="grad">一套鼠标键盘跨两台电脑</span></h1>
     <p class="lead">
-      WorkOut 把「到点提醒下班」和「跨设备协作」合在一个 Windows 桌面应用里：
+      WorkOut 把「到点提醒下班」「跨设备协作」和「健康」合在一个 Windows 桌面应用里：
       全屏下班提醒 + 猫咪倒计时挂件；鼠标顶到屏幕边缘就跨到另一台电脑，
-      <strong>把文件拖到屏幕边缘，松手就传过去</strong>。
+      <strong>把文件拖到屏幕边缘，松手就传过去</strong>；久坐与喝水提醒，还能估算你的身体水分状态。
     </p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/383486041/workOut/releases">
@@ -303,9 +304,9 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
         <p>文本实时同步；在 A 电脑复制文件，到 B 电脑直接粘贴即可。</p>
       </div>
       <div class="card span-4 reveal">
-        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
-        <h3>多时间点 + 工作日</h3>
-        <p>17:55 收拾工位、18:00 准时打卡；周一至周日任意组合，错过整分还能补提醒。</p>
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 20.5s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7.8 4.5 4.5 0 0 1 19.5 10.5c0 5.4-7.5 10-7.5 10z"/></svg></div>
+        <h3>久坐 + 喝水 + 身体水分</h3>
+        <p>到点提醒起身与喝水，并根据体重、活动量、气温与摄入量估算缺水比例。</p>
       </div>
     </div>
   </div>
@@ -351,6 +352,8 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
       <span class="chip" data-src="assets/popup-sunset.png">落日</span>
       <span class="chip" data-src="assets/popup-midnight.png">午夜</span>
       <span class="chip" data-src="assets/popup-forest.png">森林</span>
+      <span class="chip" data-src="assets/popup-galaxy.png">星河</span>
+      <span class="chip" data-src="assets/popup-ink.png">水墨</span>
     </div>
     <div class="preview reveal"><img id="themeShot" src="assets/popup-aurora.png" alt="主题预览"></div>
 
@@ -363,6 +366,39 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
       <img src="assets/widget-rain.png" alt="荷叶雨伞">
       <img src="assets/widget-cold.png" alt="围巾积雪">
       <img src="assets/widget-hot.png" alt="切块西瓜">
+    </div>
+  </div>
+</section>
+
+<!-- ================= 健康 ================= -->
+<section id="health">
+  <div class="wrap">
+    <div class="eyebrow">Health</div>
+    <h2>久坐提醒、喝水提醒，还有你的身体水分状态</h2>
+    <p class="sub">不只是定时器 —— 它会根据你的体重、活动量、当前气温和今天喝了多少水，估算身体缺水程度并给出建议。</p>
+
+    <div class="grid g2">
+      <div class="card reveal">
+        <span class="tag">身体状态</span>
+        <h3>人形剪影里的流动水面</h3>
+        <p>水分充足时是清爽的青绿色，缺水会逐渐变成琥珀与红色；水面随摄入量实时上涨，
+           配合上升的气泡，一眼看清「今天喝够了吗」。</p>
+        <div class="shot"><img src="assets/settings-health.png" alt="身体状态"></div>
+      </div>
+      <div class="card reveal">
+        <span class="tag">提醒卡片</span>
+        <h3>从屏幕顶部滑入，不打断思路</h3>
+        <p>久坐提醒附带随机拉伸建议，喝水提醒可以直接点 +150 / +250 / +500 ml 记录；
+           3 分钟没有键鼠输入会自动判定为「已起身」，不会在你离开时误报。</p>
+        <div class="shot"><img src="assets/health-water-card.png" alt="喝水提醒"></div>
+        <div class="shot"><img src="assets/health-sit-card.png" alt="久坐提醒"></div>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:18px">
+      <div class="card reveal"><h3>🧮 科学估算</h3><p>需水量 = 体重 × 35 ml + 活动量 + 高温加成；缺水比例 = 缺口 ÷ 总体液量，分 5 级预警。</p></div>
+      <div class="card reveal"><h3>📊 四维评分</h3><p>水分、久坐、专注力、代谢四项 0-100 评分，配一句人话解读。</p></div>
+      <div class="card reveal"><h3>🔒 数据在本地</h3><p>饮水与起身记录只存在本机 <code>health.json</code>，跨天自动归档，保留 30 天。</p></div>
     </div>
   </div>
 </section>

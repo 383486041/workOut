@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -47,9 +48,11 @@ class FakeWeather(QObject):
         self.updated.emit(dict(self._data))
 
 
-def pump(app: QApplication, times: int = 6) -> None:
+def pump(app: QApplication, times: int = 6, delay: float = 0.0) -> None:
     for _ in range(times):
         app.processEvents()
+        if delay:
+            time.sleep(delay)
 
 
 def load_fonts(app: QApplication) -> None:
@@ -83,6 +86,13 @@ def main(out_dir: str) -> int:
     scheduler = ReminderScheduler(config)
     weather = FakeWeather()
     link = LinkManager(config, backend=FakeInputBackend(), clipboard=FakeClipboard())
+    from app.health_service import HealthService
+
+    health = HealthService(config, os.path.join(out_dir, "_shot_health.json"), weather)
+    # 造一点健康数据，让截图更真实
+    for ml in (250, 500, 250, 500):
+        health.drink(ml)
+    health.stand()
 
     def save(widget, name: str, size=None) -> None:
         if size:
@@ -95,14 +105,24 @@ def main(out_dir: str) -> int:
 
     # ---- 设置中心各页面 ---------------------------------------------------- #
     print("settings pages…")
-    window = SettingsWindow(config, scheduler, weather, link)
+    window = SettingsWindow(config, scheduler, weather, link, health=health)
     window.resize(1180, 760)
     window.show()
     pump(app, 10)
-    for key in ("dashboard", "schedule", "appearance", "widget", "link", "system", "about"):
+    for key in ("dashboard", "schedule", "appearance", "widget", "link", "health", "system", "about"):
         window.switch_page(key)
-        pump(app, 8)
+        if key == "health":
+            pump(app, 60, 0.03)   # 等身体水位动画到位
+        else:
+            pump(app, 8)
         save(window, f"settings-{key}.png")
+
+    # 健康页：滚动到时间轴
+    window.switch_page("health")
+    health_page = window.pages["health"]
+    health_page.verticalScrollBar().setValue(health_page.verticalScrollBar().maximum())
+    pump(app, 8)
+    save(window, "settings-health-timeline.png")
 
     # 跨屏页：制造一个进行中的传输，让截图更真实
     window.switch_page("link")
@@ -129,8 +149,10 @@ def main(out_dir: str) -> int:
     # ---- 全屏提醒 ---------------------------------------------------------- #
     print("popup…")
     popup = FullscreenPopup(config, scheduler)
-    for theme in ("aurora", "sunset", "midnight", "forest"):
+    for theme, mode in (("aurora", "aurora"), ("sunset", "aurora"), ("midnight", "particles"),
+                        ("forest", "aurora"), ("galaxy", "stars"), ("ink", "ink")):
         config.set("appearance.theme", theme, notify=False)
+        config.set("appearance.animation", mode, notify=False)
         popup.apply_config()
         popup.trigger()
         pump(app, 20)
@@ -140,6 +162,7 @@ def main(out_dir: str) -> int:
         save(popup, f"popup-{theme}.png")
         popup.close_with_animation()
         pump(app, 10)
+    config.set("appearance.animation", "aurora", notify=False)
 
     # ---- 桌面挂件 ---------------------------------------------------------- #
     print("widget…")
@@ -178,8 +201,31 @@ def main(out_dir: str) -> int:
     save(hud, "link-hud.png")
     hud.hide()
 
+    # ---- 健康提醒卡片 ------------------------------------------------------ #
+    print("health cards…")
+    from app.ui.health_cards import SitCard, WaterCard
+
+    sit_card = SitCard()
+    sit_card.set_minutes(52)
+    sit_card.show_card()
+    pump(app, 10)
+    sit_card.setWindowOpacity(1.0)
+    pump(app, 4)
+    save(sit_card, "health-sit-card.png")
+    sit_card.hide_card()
+
+    water_card = WaterCard()
+    water_card.set_suggestion(250, 0.35)
+    water_card.show_card()
+    pump(app, 10)
+    water_card.setWindowOpacity(1.0)
+    pump(app, 4)
+    save(water_card, "health-water-card.png")
+    water_card.hide_card()
+
     try:
         os.remove(os.path.join(out_dir, "_shot_config.json"))
+        os.remove(os.path.join(out_dir, "_shot_health.json"))
     except OSError:
         pass
     print("done →", out_dir)

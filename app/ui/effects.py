@@ -17,6 +17,7 @@ from PyQt6.QtGui import (
     QLinearGradient,
     QPainter,
     QPainterPath,
+    QPen,
     QRadialGradient,
 )
 from PyQt6.QtWidgets import QWidget
@@ -96,7 +97,7 @@ class AnimatedBackground(QWidget):
         self.update()
 
     def set_mode(self, mode: str) -> None:
-        self._mode = mode if mode in ("aurora", "particles", "minimal") else "aurora"
+        self._mode = mode if mode in ("aurora", "particles", "stars", "ink", "minimal") else "aurora"
         self._rebuild()
         self.update()
 
@@ -133,6 +134,33 @@ class AnimatedBackground(QWidget):
                 phase=rng.uniform(0, math.pi * 2),
             )
             for _ in range(70)
+        ]
+        # 星河模式：更多更小的星点 + 星云
+        self._stars = [
+            Particle(
+                x=rng.random(),
+                y=rng.random(),
+                vx=rng.uniform(-0.004, 0.004),
+                vy=rng.uniform(-0.004, 0.004),
+                size=rng.uniform(0.6, 2.4),
+                alpha=rng.uniform(0.3, 1.0),
+                twinkle=rng.uniform(0.8, 3.0),
+                phase=rng.uniform(0, math.pi * 2),
+            )
+            for _ in range(180)
+        ]
+        self._shooting = {"t": -1.0, "x": 0.2, "y": 0.1, "angle": 0.5, "len": 0.22}
+        # 水墨模式：墨团 + 笔触
+        self._ink_blobs = [
+            Blob("#FFFFFF", 0.42, 0.20, 0.30, 0.14, 0.12, 0.10, 0.4, 26),
+            Blob("#D6D3D1", 0.50, 0.78, 0.42, 0.12, 0.16, 0.08, 1.7, 22),
+            Blob("#A8A29E", 0.38, 0.52, 0.78, 0.18, 0.10, 0.07, 3.1, 20),
+            Blob("#E7E5E4", 0.34, 0.12, 0.74, 0.10, 0.14, 0.09, 4.4, 18),
+        ]
+        self._ink_strokes = [
+            (0.10, 0.32, 0.45, 0.18, 0.80, 0.42, 26.0, 0.0),
+            (0.18, 0.66, 0.55, 0.52, 0.92, 0.70, 20.0, 1.3),
+            (0.05, 0.86, 0.40, 0.74, 0.72, 0.92, 16.0, 2.6),
         ]
 
     # ---- 生命周期 -------------------------------------------------------- #
@@ -191,6 +219,10 @@ class AnimatedBackground(QWidget):
             self._paint_aurora(painter, w, h)
         elif self._mode == "particles":
             self._paint_particles(painter, w, h)
+        elif self._mode == "stars":
+            self._paint_stars(painter, w, h)
+        elif self._mode == "ink":
+            self._paint_ink(painter, w, h)
 
         self._paint_vignette(painter, w, h)
         painter.end()
@@ -227,6 +259,80 @@ class AnimatedBackground(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(gradient))
         painter.drawRect(0, 0, w, h)
+
+    # ---- 星河 ----------------------------------------------------------- #
+    def _paint_stars(self, painter: QPainter, w: int, h: int) -> None:
+        t = self._time
+        painter.setPen(Qt.PenStyle.NoPen)
+        # 星云
+        for blob in self._blobs[:3]:
+            x, y = blob.position(t * 0.4, w, h)
+            radius = blob.radius * max(w, h) * 1.1
+            gradient = QRadialGradient(QPointF(x, y), radius)
+            base = QColor(blob.color)
+            gradient.setColorAt(0.0, QColor(base.red(), base.green(), base.blue(), int(blob.alpha * 0.7)))
+            gradient.setColorAt(1.0, QColor(base.red(), base.green(), base.blue(), 0))
+            painter.setBrush(QBrush(gradient))
+            painter.drawEllipse(QPointF(x, y), radius, radius)
+        # 星点
+        for star in self._stars:
+            px = ((star.x + star.vx * t) % 1.0) * w
+            py = ((star.y + star.vy * t) % 1.0) * h
+            alpha = star.alpha * (0.45 + 0.55 * math.sin(t * star.twinkle + star.phase))
+            if alpha <= 0.02:
+                continue
+            painter.setBrush(QBrush(QColor(255, 255, 255, int(min(1.0, alpha) * 255))))
+            painter.drawEllipse(QPointF(px, py), star.size * 0.7, star.size * 0.7)
+        # 流星
+        shot = self._shooting
+        if shot["t"] < 0 and random.random() < 0.012:
+            shot.update(t=0.0, x=random.uniform(0.1, 0.9), y=random.uniform(0.02, 0.35),
+                        angle=random.uniform(0.35, 0.75), len=random.uniform(0.14, 0.26))
+        if shot["t"] >= 0:
+            shot["t"] += 1.0 / FPS / 1.6
+            if shot["t"] >= 1.0:
+                shot["t"] = -1.0
+            else:
+                head_x = (shot["x"] + math.cos(shot["angle"]) * shot["len"] * shot["t"] * 3.2) * w
+                head_y = (shot["y"] + math.sin(shot["angle"]) * shot["len"] * shot["t"] * 3.2) * h
+                tail_x = head_x - math.cos(shot["angle"]) * shot["len"] * w * 0.5
+                tail_y = head_y - math.sin(shot["angle"]) * shot["len"] * h * 0.5
+                fade = 1.0 - shot["t"]
+                gradient = QLinearGradient(tail_x, tail_y, head_x, head_y)
+                gradient.setColorAt(0.0, QColor(255, 255, 255, 0))
+                gradient.setColorAt(1.0, QColor(255, 255, 255, int(235 * fade)))
+                pen = QPen(QBrush(gradient), 2.4)
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                painter.setPen(pen)
+                painter.drawLine(QPointF(tail_x, tail_y), QPointF(head_x, head_y))
+                painter.setPen(Qt.PenStyle.NoPen)
+
+    # ---- 水墨 ----------------------------------------------------------- #
+    def _paint_ink(self, painter: QPainter, w: int, h: int) -> None:
+        t = self._time
+        painter.setPen(Qt.PenStyle.NoPen)
+        for blob in self._ink_blobs:
+            x, y = blob.position(t, w, h)
+            radius = blob.radius * max(w, h)
+            gradient = QRadialGradient(QPointF(x, y), radius)
+            base = QColor(blob.color)
+            gradient.setColorAt(0.0, QColor(base.red(), base.green(), base.blue(), blob.alpha))
+            gradient.setColorAt(0.6, QColor(base.red(), base.green(), base.blue(), int(blob.alpha * 0.35)))
+            gradient.setColorAt(1.0, QColor(base.red(), base.green(), base.blue(), 0))
+            painter.setBrush(QBrush(gradient))
+            painter.drawEllipse(QPointF(x, y), radius, radius)
+        # 笔触：缓慢摆动的墨线
+        for x0, y0, cx, cy, x1, y1, width, phase in self._ink_strokes:
+            sway = math.sin(t * 0.25 + phase) * 0.02
+            path = QPainterPath()
+            path.moveTo(x0 * w, y0 * h)
+            path.quadTo((cx + sway) * w, (cy - sway) * h, x1 * w, y1 * h)
+            pen = QPen(QColor(255, 255, 255, 26), width)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(path)
+        painter.setPen(Qt.PenStyle.NoPen)
 
 
 class ConfettiOverlay(QWidget):

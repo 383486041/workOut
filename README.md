@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B8CFF?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-22D3EE?style=flat-square)](pyproject.toml)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-34D399?style=flat-square)]()
-[![Tests](https://img.shields.io/badge/tests-170%2B%20passing-34D399?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-199%20passing-34D399?style=flat-square)](tests/)
 [![Dependencies](https://img.shields.io/badge/deps-PyQt6%20only-5B8CFF?style=flat-square)](requirements.txt)
 [![Stars](https://img.shields.io/github/stars/383486041/workOut?style=flat-square&color=FBBF24)](https://github.com/383486041/workOut/stargazers)
 
@@ -21,10 +21,11 @@
 
 ## 这是什么
 
-WorkOut 是一款 **Windows 桌面小工具**，把两件每天都会用到的事合在一个应用里：
+WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件事合在一个应用里：
 
 1. **准时下班** —— 到点全屏提醒，桌面挂件实时倒计时，8 套猫咪装扮随时间和天气自动切换。
 2. **跨屏协作** —— 一套鼠标键盘控制两台电脑；**把文件拖到屏幕边缘，松手就传到另一台电脑**。
+3. **健康** —— 久坐提醒、喝水提醒，以及基于体重/活动量/气温/摄入量的**身体水分（脱水）评估**。
 
 > 零额外依赖：除 PyQt6 外全部基于 `ctypes` 直接调用 Win32 API（SendInput / 低级钩子 / OLE 拖放），不装驱动、不装运行库。
 
@@ -66,8 +67,8 @@ WorkOut 是一款 **Windows 桌面小工具**，把两件每天都会用到的�
 | 能力 | 说明 |
 | --- | --- |
 | **多时间点 + 工作日** | 例如 17:55 收拾工位、18:00 打卡；周一至周日任意组合 |
-| **全屏提醒** | 毛玻璃卡片 + 实时时钟 + 今日工时进度环 + 下班彩带 |
-| **7 套主题 / 3 种动效** | 极光、落日、午夜、深海、森林、玫瑰、极简；极光流体 / 星尘粒子 / 静谧 |
+| **全屏提醒** | 毛玻璃卡片 + 实时时钟 + 今日工时进度环 + 下班彩带；星河主题带流星、水墨主题带笔触 |
+| **9 套主题 / 5 种动效** | 极光、落日、午夜、深海、森林、玫瑰、星河、水墨、极简；极光流体 / 星尘粒子 / 星河流动 / 水墨晕染 / 静谧极简 |
 | **桌面挂件** | 8 套猫咪装扮（晨间咖啡、午间打盹、午后期待、晚间庆祝、深夜睡帽、雨天、寒冷、酷暑），自动感知时间与天气 |
 | **贪睡 / 自动关闭 / 提示音** | 「再忙 5 分钟」、N 秒后自动关闭、快捷键 `Esc` `Enter` `S` |
 | **自定义文案与配色** | 标题、副标题、字体、字号、颜色、壁纸、遮罩浓度全部可调，实时预览 |
@@ -76,6 +77,27 @@ WorkOut 是一款 **Windows 桌面小工具**，把两件每天都会用到的�
 <div align="center">
 <img src="docs/assets/widget-morning.png" width="180"><img src="docs/assets/widget-afternoon.png" width="180"><img src="docs/assets/widget-evening.png" width="180"><img src="docs/assets/widget-rain.png" width="180">
 </div>
+
+### 💧 健康（久坐 / 喝水 / 身体水分）
+
+| 能力 | 说明 |
+| --- | --- |
+| **久坐提醒** | 连续久坐到点提醒起身（可调 5-120 分钟）；**3 分钟无键鼠输入自动判定为已起身**；每次提醒随机附一条拉伸建议 |
+| **喝水提醒** | 间隔提醒（10-180 分钟），今日达标后自动停止打扰；支持 +150 / +250 / +500 ml 与自定义 |
+| **身体水分评估** | 每日需水量 = 体重 × 35ml + 活动量 + 高温加成；按清醒时段分摊计算「应喝量」，得出**缺水比例**并分 5 级（充足/良好/轻度/中度/严重） |
+| **多维状态评分** | 水分 / 久坐 / 专注力 / 代谢 四项 0-100 评分与解读 |
+| **可视化** | 人形剪影 + 流动水面 + 上升气泡的「体内水分」动画；今日 24 小时饮水时间轴；近 30 天趋势线；连续达标天数 |
+| **数据本地存储** | `health.json` 记录饮水与起身，跨天自动归档，保留最近 30 天 |
+
+<div align="center">
+<img src="docs/assets/settings-health.png" width="720" alt="身体状态">
+<br>
+<img src="docs/assets/health-sit-card.png" width="440" alt="久坐提醒">
+<img src="docs/assets/health-water-card.png" width="440" alt="喝水提醒">
+</div>
+
+> 水分模型为科普级估算（体重 × 35 ml + 活动量 + 高温加成，缺水比例 = 缺口 ÷ 总体液量），
+> **不构成医疗建议**；如伴随头晕等不适请及时就医。
 
 ### 🧩 还有这些
 
@@ -184,6 +206,8 @@ workOut/
 ├── app/
 │   ├── config.py              # 配置中心（嵌套结构 / 自动迁移 / 原子写入 / 订阅）
 │   ├── scheduler.py           # 调度引擎（纯逻辑 + Qt 包装，可快进压测）
+│   ├── health.py              # 健康引擎（水分模型 / 久坐 / 喝水，纯逻辑）
+│   ├── health_service.py      # 健康服务（定时器、离开检测、信号）
 │   ├── weather.py             # 天气服务（wttr.in + 城市编码，离线缓存）
 │   ├── autostart.py           # 开机自启（注册表）
 │   ├── single_instance.py     # 单实例守护（命名管道）
@@ -204,14 +228,16 @@ workOut/
 │       ├── theme.py           # 设计系统
 │       ├── icons.py           # 内联 SVG 图标
 │       ├── components.py      # 开关/滑块/卡片/进度环/Toast…
-│       ├── effects.py         # 极光背景 / 星尘粒子 / 彩带
+│       ├── effects.py         # 极光背景 / 星尘粒子 / 星河 / 水墨 / 彩带
 │       ├── popup.py           # 全屏提醒
 │       ├── widget.py          # 桌面挂件
 │       ├── tray.py            # 系统托盘
 │       ├── link_overlay.py    # 边缘传送门 + 模式提示
+│       ├── body_art.py        # 身体水分可视化 / 饮水时间轴 / 趋势线
+│       ├── health_cards.py    # 久坐 / 喝水提醒卡片
 │       ├── settings_window.py # 设置中心
-│       └── pages/             # 7 个设置页
-├── tests/                     # 170+ 用例：单测 / UI 冒烟 / 压测 / 平台实测
+│       └── pages/             # 8 个设置页
+├── tests/                     # 199 项用例：单测 / UI 冒烟 / 压测 / 平台实测
 ├── tools/                     # 截图生成、资源压缩
 └── docs/                      # 官网与文档
 ```
@@ -255,7 +281,8 @@ CI 会在 Windows 上跑完整测试套件（含真实的 SendInput / 低级钩�
 - [x] 跨屏鼠标 / 键盘 / 剪贴板
 - [x] 拖文件到屏幕边缘跨设备传输
 - [x] 局域网发现 + 配对码
-- [x] 7 套主题 + 8 套挂件装扮
+- [x] 9 套主题 + 8 套挂件装扮
+- [x] 久坐提醒 / 喝水提醒 / 身体水分评估
 - [ ] 多设备（3 台以上）网格布局
 - [ ] TLS 加密传输
 - [ ] macOS / Linux 客户端

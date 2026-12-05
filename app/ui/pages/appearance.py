@@ -228,7 +228,8 @@ class AppearancePage(BasePage):
     def _build_motion(self) -> None:
         card = Card(tr("appear_animation"), "", "sparkles")
         self.anim_segmented = SegmentedControl(
-            [tr("anim_aurora"), tr("anim_particles"), tr("anim_minimal")], 0, card
+            [tr("anim_aurora"), tr("anim_particles"), tr("anim_stars"), tr("anim_ink"), tr("anim_minimal")],
+            0, card,
         )
         self.anim_segmented.currentChanged.connect(self._on_animation)
         row = Row(tr("appear_animation"))
@@ -333,7 +334,9 @@ class AppearancePage(BasePage):
             widget.setChecked(key == theme)
 
         animation = str(self.cfg.get("appearance.animation") or "aurora")
-        self.anim_segmented.set_current({"aurora": 0, "particles": 1, "minimal": 2}.get(animation, 0))
+        self.anim_segmented.set_current(
+            {"aurora": 0, "particles": 1, "stars": 2, "ink": 3, "minimal": 4}.get(animation, 0)
+        )
         self.switch_confetti.setChecked(bool(self.cfg.get("appearance.confetti", True)))
 
         font = str(self.cfg.get("appearance.font_family") or FONTS[0])
@@ -388,7 +391,8 @@ class AppearancePage(BasePage):
         self.refresh()
 
     def _on_animation(self, index: int) -> None:
-        self.write("appearance.animation", ("aurora", "particles", "minimal")[index])
+        modes = ("aurora", "particles", "stars", "ink", "minimal")
+        self.write("appearance.animation", modes[index] if 0 <= index < len(modes) else "aurora")
 
     def _on_bg_type(self, index: int) -> None:
         self.write("appearance.background_type", ("theme", "color", "image")[index])

@@ -51,6 +51,7 @@ class PageContext:
     scheduler: Any = None
     weather: Any = None
     link: Any = None
+    health: Any = None
     tray: Any = None
     toasts: ToastManager = field(default_factory=ToastManager)
     preview: Callable[[], None] = lambda: None
@@ -71,6 +72,7 @@ NAV_ITEMS = [
     ("appearance", "nav_appearance", "palette"),
     ("widget", "nav_widget", "paw"),
     ("link", "nav_link", "link"),
+    ("health", "nav_health", "heart"),
     ("system", "nav_system", "sliders"),
     ("about", "nav_about", "info"),
 ]
@@ -116,6 +118,7 @@ class SettingsWindow(QWidget):
         weather=None,
         link=None,
         tray=None,
+        health=None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -132,6 +135,7 @@ class SettingsWindow(QWidget):
             scheduler=scheduler,
             weather=weather,
             link=link,
+            health=health,
             tray=tray,
             preview=self._emit_preview,
             apply=self.apply_changes,
@@ -280,6 +284,7 @@ class SettingsWindow(QWidget):
         from app.ui.pages.about import AboutPage
         from app.ui.pages.appearance import AppearancePage
         from app.ui.pages.dashboard import DashboardPage
+        from app.ui.pages.health_page import HealthPage
         from app.ui.pages.link_page import LinkPage
         from app.ui.pages.schedule import SchedulePage
         from app.ui.pages.system import SystemPage
@@ -292,6 +297,7 @@ class SettingsWindow(QWidget):
             ("appearance", AppearancePage),
             ("widget", WidgetPage),
             ("link", LinkPage),
+            ("health", HealthPage),
             ("system", SystemPage),
             ("about", AboutPage),
         ):
@@ -328,6 +334,7 @@ class SettingsWindow(QWidget):
             "appearance": tr("appear_theme_sub"),
             "widget": tr("widget_preview"),
             "link": tr("link_sub"),
+            "health": tr("health_sub"),
             "system": tr("sys_saved_body"),
             "about": tr("about_desc"),
         }.get(key, "")

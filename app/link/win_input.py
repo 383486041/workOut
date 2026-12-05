@@ -310,3 +310,24 @@ def is_elevated() -> bool:
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:  # noqa: BLE001
         return False
+
+
+class LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+def idle_seconds() -> float:
+    """距离最后一次键鼠输入过去了多少秒（用于判断用户是否离开座位）。"""
+    if not IS_WINDOWS:
+        return 0.0
+    user32, kernel32 = _dlls()
+    info = LASTINPUTINFO()
+    info.cbSize = ctypes.sizeof(LASTINPUTINFO)
+    try:
+        if not user32.GetLastInputInfo(ctypes.byref(info)):
+            return 0.0
+        kernel32.GetTickCount.restype = wintypes.DWORD
+        elapsed = int(kernel32.GetTickCount()) - int(info.dwTime)
+        return max(0.0, elapsed / 1000.0)
+    except Exception:  # noqa: BLE001
+        return 0.0

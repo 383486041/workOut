@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B8CFF?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-22D3EE?style=flat-square)](pyproject.toml)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-34D399?style=flat-square)]()
-[![Tests](https://img.shields.io/badge/tests-170%2B%20passing-34D399?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-199%20passing-34D399?style=flat-square)](tests/)
 [![Dependencies](https://img.shields.io/badge/deps-PyQt6%20only-5B8CFF?style=flat-square)](requirements.txt)
 [![Stars](https://img.shields.io/github/stars/383486041/workOut?style=flat-square&color=FBBF24)](https://github.com/383486041/workOut/stargazers)
 
@@ -21,10 +21,11 @@
 
 ## What is it?
 
-WorkOut is a **Windows desktop app** that combines two things you use every day:
+WorkOut is a **Windows desktop app** that combines three things you use every day:
 
 1. **Leave on time** — a full-screen reminder at off-work time plus a desktop countdown widget with 8 cat outfits that change with the time of day and the weather.
 2. **Cross-screen link** — control two computers with one mouse and keyboard, and **drag a file to the screen edge to transfer it to the other machine**.
+3. **Health** — sedentary and hydration reminders plus a **body-water (dehydration) estimate** based on weight, activity, temperature and intake.
 
 > Zero extra dependencies: everything beyond PyQt6 is plain `ctypes` against the Win32 API (SendInput, low-level hooks, OLE drag & drop). No drivers, no runtimes.
 
@@ -52,11 +53,29 @@ WorkOut is a **Windows desktop app** that combines two things you use every day:
 
 - Multiple reminder times and arbitrary workdays.
 - Full-screen glass card with live clock, day-progress ring and confetti.
-- 7 themes × 3 background animations (aurora flow / stardust / minimal).
+- 9 themes × 5 background animations (aurora flow / stardust / galaxy with shooting stars / ink wash / minimal).
 - Desktop widget with 8 cat outfits driven by time and weather.
 - Snooze, auto-close, sound, keyboard shortcuts (`Esc` `Enter` `S`).
 - Custom text, fonts, colors, wallpaper and overlay — with live preview.
 - Missed-minute grace: if the PC slept through the minute, you still get reminded within 2 minutes.
+
+### 💧 Health
+
+- **Sedentary reminder** — configurable 5-120 minutes; **3 minutes without input counts as "stood up"**; every reminder comes with a random stretch tip.
+- **Hydration reminder** — interval based (10-180 minutes), stops nagging once the daily goal is met; quick +150 / +250 / +500 ml buttons.
+- **Body-water estimate** — daily need = weight × 35 ml + activity + heat bonus; expected intake is spread across waking hours to derive a **dehydration percentage** with 5 levels (optimal / good / mild / moderate / severe).
+- **Four scores** — hydration, sedentary, focus and metabolism (0-100) with plain-language interpretation.
+- **Visualisation** — an animated human silhouette filled with flowing water and rising bubbles, a 24-hour drink timeline, a 30-day trend line and a streak counter.
+- **Local storage** — `health.json` with automatic daily archiving (last 30 days).
+
+<div align="center">
+<img src="docs/assets/settings-health.png" width="720" alt="Body status">
+<br>
+<img src="docs/assets/health-sit-card.png" width="440" alt="Sedentary reminder">
+<img src="docs/assets/health-water-card.png" width="440" alt="Hydration reminder">
+</div>
+
+> The hydration model is a popular-science estimate, **not medical advice**.
 
 ### 🧩 Extras
 
@@ -161,6 +180,7 @@ CI runs the full suite on Windows, including real SendInput / low-level hook / O
 - [x] Drag files to the screen edge to transfer
 - [x] LAN discovery + pairing code
 - [x] 7 themes + 8 widget outfits
+- [x] Sedentary / hydration reminders + body-water estimate
 - [ ] Multi-device (3+) grid layout
 - [ ] TLS transport
 - [ ] macOS / Linux clients

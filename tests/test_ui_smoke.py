@@ -39,12 +39,15 @@ class FakeWeather(QObject):
 @pytest.fixture()
 def ctx(tmp_path, qapp):
     """构建完整的应用上下文（不启动真实钩子/网络）。"""
+    from app.health_service import HealthService
+
     config = ConfigStore(path=str(tmp_path / "config.json"))
     scheduler = ReminderScheduler(config)
     weather = FakeWeather()
     link = LinkManager(config, backend=FakeInputBackend(), clipboard=FakeClipboard())
+    health = HealthService(config, str(tmp_path / "health.json"), weather)
     return {"config": config, "scheduler": scheduler, "weather": weather, "link": link,
-            "tmp": tmp_path, "app": qapp}
+            "health": health, "tmp": tmp_path, "app": qapp}
 
 
 def test_app_icon_and_icons_render(qapp):
@@ -339,3 +342,124 @@ def test_widget_theme_auto_by_weather(ctx):
     ctx["weather"].updated.emit(ctx["weather"].snapshot())
     widget.refresh()
     assert widget._theme == "cold"
+
+
+# --------------------------------------------------------------------------- #
+# 健康
+# --------------------------------------------------------------------------- #
+def test_body_art_renders(ctx):
+    from app.ui.body_art import BodyVessel, DrinkTimeline, MiniSparkline
+
+    vessel = BodyVessel("body")
+    vessel.resize(200, 330)
+    vessel.set_level(0.6, animate=False)
+    vessel.set_color("#22D3EE")
+    vessel.set_center_text("60%")
+    vessel.set_caption("体内水分充盈度")
+    vessel.start()
+    assert not vessel.grab().isNull()
+    vessel.stop()
+
+    glass = BodyVessel("glass")
+    glass.resize(84, 112)
+    glass.set_level(0.4, animate=False)
+    assert not glass.grab().isNull()
+
+    timeline = DrinkTimeline()
+    timeline.resize(640, 160)
+    timeline.set_data({9: 250, 12: 500, 15: 300}, [10, 14], 2000)
+    assert not timeline.grab().isNull()
+
+    spark = MiniSparkline()
+    spark.resize(200, 46)
+    spark.set_values([1200, 1800, 2100, 1600, 2400])
+    assert not spark.grab().isNull()
+    spark.set_values([5])
+    assert not spark.grab().isNull()
+
+
+def test_health_cards(ctx):
+    from app.ui.health_cards import SitCard, WaterCard
+
+    sit = SitCard()
+    sit.set_minutes(52)
+    sit.show_card()
+    QApplication.processEvents()
+    assert not sit.grab().isNull()
+    sit.hide_card()
+
+    water = WaterCard()
+    water.set_suggestion(250, 0.35)
+    water.show_card()
+    QApplication.processEvents()
+    assert not water.grab().isNull()
+    water.hide_card()
+
+    # 信号
+    stood = []
+    sit.stand_requested.connect(lambda: stood.append(True))
+    sit._on_stand()
+    assert stood
+
+    drunk = []
+    water.drink_requested.connect(lambda ml: drunk.append(ml))
+    water._on_drink(500)
+    assert drunk == [500]
+
+
+def test_health_page(ctx):
+    from app.ui.settings_window import SettingsWindow
+
+    window = SettingsWindow(ctx["config"], ctx["scheduler"], ctx["weather"], ctx["link"],
+                            health=ctx["health"])
+    try:
+        page = window.pages["health"]
+        window.switch_page("health")
+        QApplication.processEvents()
+        page.refresh()
+        page.tick()
+        assert not window.grab().isNull()
+
+        page._drink(500)
+        assert ctx["health"].store.intake_today() == 500
+        page._stand()
+        assert len(ctx["health"].store.stands_today()) == 1
+        page._snooze_sit(10)
+        page.refresh()
+        assert page.level_label.text()
+        assert page.pct_label.text().endswith("%")
+
+        # 修改身体档案
+        page.spin_weight.setValue(80.0)
+        assert ctx["config"].get("health.weight_kg") == 80.0
+        page.combo_sex.setCurrentIndex(1)
+        assert ctx["config"].get("health.sex") == "male"
+        page.combo_activity.setCurrentIndex(3)
+        assert ctx["config"].get("health.activity") == "active"
+        page.refresh()
+    finally:
+        window.hide()
+
+
+def test_new_themes_and_modes(ctx):
+    from app.ui.effects import AnimatedBackground
+    from app.ui.popup import FullscreenPopup
+    from app.ui.theme import POPUP_THEMES
+
+    background = AnimatedBackground(POPUP_THEMES["galaxy"], "stars")
+    background.resize(640, 360)
+    background.start()
+    assert not background.grab().isNull()
+    background.set_mode("ink")
+    assert not background.grab().isNull()
+    background.stop()
+
+    popup = FullscreenPopup(ctx["config"], ctx["scheduler"])
+    for theme in ("galaxy", "ink"):
+        for mode in ("stars", "ink"):
+            ctx["config"].set("appearance.theme", theme, notify=False)
+            ctx["config"].set("appearance.animation", mode, notify=False)
+            popup.apply_config()
+            popup.resize(1200, 700)
+            QApplication.processEvents()
+            assert not popup.grab().isNull()

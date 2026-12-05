@@ -17,12 +17,14 @@ from PyQt6.QtCore import QTimer  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from app.config import ConfigStore  # noqa: E402
+from app.health_service import HealthService  # noqa: E402
 from app.i18n import set_language, tr  # noqa: E402
 from app.link.manager import LinkManager  # noqa: E402
 from app.scheduler import ReminderScheduler  # noqa: E402
 from app.single_instance import SingleInstance  # noqa: E402
 from app.ui.assets import create_app_icon  # noqa: E402
 from app.ui.components import ToastManager  # noqa: E402
+from app.ui.health_cards import SitCard, WaterCard  # noqa: E402
 from app.ui.link_overlay import LinkOverlayController  # noqa: E402
 from app.ui.popup import FullscreenPopup  # noqa: E402
 from app.ui.settings_window import SettingsWindow  # noqa: E402
@@ -63,13 +65,20 @@ class WorkOutApp:
             cache_path=cache_path,
         )
         self.link = LinkManager(self.config)
+        self.health = HealthService(
+            self.config,
+            os.path.join(os.path.dirname(self.config.path) or BASE_DIR, "health.json"),
+            self.weather,
+        )
         self.popup = FullscreenPopup(self.config, self.scheduler)
         self.widget = DesktopWidget(self.config, self.scheduler, self.weather)
-        self.tray = TrayManager(self.config, self.scheduler, self.link)
+        self.tray = TrayManager(self.config, self.scheduler, self.link, self.health)
         self.window = SettingsWindow(
-            self.config, self.scheduler, self.weather, self.link, self.tray
+            self.config, self.scheduler, self.weather, self.link, self.tray, self.health
         )
         self.overlay = LinkOverlayController(self.link, self.config, self.toasts)
+        self.sit_card = SitCard()
+        self.water_card = WaterCard()
 
         self._bind()
         self.single.listen(self._show_settings)
@@ -98,6 +107,15 @@ class WorkOutApp:
         self.link.state_changed.connect(self._on_link_state)
         self.link.peer_changed.connect(lambda _p: self.tray.update_tooltip())
         self.link.notification.connect(self.tray.notify)
+
+        # 健康：久坐 / 喝水提醒
+        self.health.sit_reminder.connect(self._on_sit_reminder)
+        self.health.water_reminder.connect(self._on_water_reminder)
+        self.health.updated.connect(self._on_health_updated)
+        self.sit_card.stand_requested.connect(self.health.stand)
+        self.sit_card.snooze_requested.connect(self.health.snooze_sit)
+        self.water_card.drink_requested.connect(self.health.drink)
+        self.water_card.snooze_requested.connect(self.health.snooze_water)
 
     # ------------------------------------------------------------------ #
     def _on_reminder(self, reason: str) -> None:
@@ -137,6 +155,25 @@ class WorkOutApp:
         self.tray.set_link_state(state)
         self.widget.set_link_state(state, (self.link.peer or {}).get("name", ""))
 
+    def _on_sit_reminder(self, minutes: float) -> None:
+        self.sit_card.set_minutes(minutes)
+        self.sit_card.show_card()
+        self.tray.notify(tr("health_sit"), f"已连续久坐 {minutes:.0f} 分钟")
+
+    def _on_water_reminder(self, ml: int) -> None:
+        snapshot = self.health.snapshot()
+        hydration = snapshot.get("hydration", {}) or {}
+        self.water_card.set_suggestion(ml, float(hydration.get("progress", 0.3) or 0.3))
+        self.water_card.show_card()
+        self.tray.notify(tr("health_water"), f"建议喝 {ml} ml")
+
+    def _on_health_updated(self, snapshot: dict) -> None:
+        hydration = (snapshot or {}).get("hydration", {}) or {}
+        if not hydration:
+            return
+        label = f"{hydration.get('label', '')} · 缺水 {hydration.get('dehydration_pct', 0)}%"
+        self.tray.set_health_label(label)
+
     def _on_config_changed(self, key: str, _value) -> None:  # noqa: ANN001
         if key.startswith("widget.") or key == "*":
             self.widget.apply_config()
@@ -158,6 +195,7 @@ class WorkOutApp:
         self.tray.show()
         self.scheduler.start()
         self.weather.start()
+        self.health.start()
 
         if bool(self.config.get("widget.enabled", True)):
             self.widget.show()
@@ -175,6 +213,7 @@ class WorkOutApp:
     def _exit(self) -> None:
         try:
             self.scheduler.stop()
+            self.health.stop()
             self.link.stop()
             self.single.close()
             if self._unsubscribe:

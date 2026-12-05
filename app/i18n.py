@@ -74,7 +74,7 @@ _add(EN, reminder_next="Next reminder", reminder_none="No reminder time set", re
 # 设置页
 # --------------------------------------------------------------------------- #
 _add(ZH, nav_dashboard="概览", nav_schedule="提醒", nav_appearance="外观", nav_widget="挂件",
-     nav_link="跨屏协作", nav_system="系统", nav_about="关于",
+     nav_link="跨屏协作", nav_health="健康", nav_system="系统", nav_about="关于",
      dash_hero_title="距离下班", dash_schedule="今日提醒安排", dash_quick="快捷开关",
      dash_link_card="跨屏协作", dash_widget_card="桌面挂件", dash_weather="实时天气",
      sched_times="提醒时间点", sched_times_sub="支持多个时间点，例如 17:55 收拾工位、18:00 准时打卡",
@@ -87,13 +87,14 @@ _add(ZH, nav_dashboard="概览", nav_schedule="提醒", nav_appearance="外观",
      appear_animation="背景动效", appear_font="字体与字号", appear_colors="颜色",
      appear_background="背景来源", appear_preview="实时预览", appear_confetti="下班彩带特效",
      anim_aurora="极光流体", anim_particles="星尘粒子", anim_minimal="静谧极简",
+     anim_stars="星河流动", anim_ink="水墨晕染",
      bg_theme="跟随主题", bg_color="纯色", bg_image="自定义壁纸",
      widget_enable="启用桌面挂件", widget_theme="挂件装扮", widget_theme_auto="自动感知环境（推荐）",
      widget_opacity="不透明度", widget_scale="缩放", widget_lock="锁定位置（禁止拖动）",
      widget_top="始终置顶", widget_reset_pos="重置位置", widget_weather="显示天气",
      widget_compact="紧凑模式", widget_preview="挂件预览")
 _add(EN, nav_dashboard="Overview", nav_schedule="Reminder", nav_appearance="Appearance", nav_widget="Widget",
-     nav_link="Cross-screen", nav_system="System", nav_about="About",
+     nav_link="Cross-screen", nav_health="Health", nav_system="System", nav_about="About",
      dash_hero_title="Time to off work", dash_schedule="Today's schedule", dash_quick="Quick toggles",
      dash_link_card="Cross-screen link", dash_widget_card="Desktop widget", dash_weather="Weather",
      sched_times="Reminder times", sched_times_sub="Multiple times supported, e.g. 17:55 tidy up, 18:00 clock out",
@@ -106,6 +107,7 @@ _add(EN, nav_dashboard="Overview", nav_schedule="Reminder", nav_appearance="Appe
      appear_animation="Background motion", appear_font="Font & size", appear_colors="Colors",
      appear_background="Background source", appear_preview="Live preview", appear_confetti="Confetti on off-work",
      anim_aurora="Aurora flow", anim_particles="Stardust", anim_minimal="Minimal",
+     anim_stars="Galaxy", anim_ink="Ink wash",
      bg_theme="Follow theme", bg_color="Solid color", bg_image="Custom wallpaper",
      widget_enable="Enable desktop widget", widget_theme="Widget outfit", widget_theme_auto="Auto (recommended)",
      widget_opacity="Opacity", widget_scale="Scale", widget_lock="Lock position",
@@ -149,6 +151,16 @@ _add(EN, link_title="Cross-screen link", link_sub="One mouse & keyboard across t
      link_trusted="Trusted devices", link_manual="Enter address", link_discovered="LAN devices",
      link_peer_offline="Peer went offline", link_file_received="Received {name}", link_file_sent="Sent {name}",
      link_open_folder="Open folder", link_copy_files_tip="You can also copy files (Ctrl+C) and paste on the other PC")
+
+# --------------------------------------------------------------------------- #
+# 健康
+# --------------------------------------------------------------------------- #
+_add(ZH, health_sub="久坐提醒、喝水提醒与身体水分状态评估",
+     health_sit="久坐提醒", health_water="喝水提醒", health_drink="喝一杯 (+250 ml)",
+     health_stand="已起身", health_status="身体状态")
+_add(EN, health_sub="Sedentary & hydration reminders with a body water estimate",
+     health_sit="Sedentary reminder", health_water="Hydration reminder", health_drink="Drink (+250 ml)",
+     health_stand="I stood up", health_status="Body status")
 
 # --------------------------------------------------------------------------- #
 # 系统 / 关于

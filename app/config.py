@@ -95,6 +95,22 @@ DEFAULTS: Dict[str, Any] = {
         "start_minimized": True,
         "check_updates": True,
     },
+    "health": {
+        "enabled": True,
+        # 久坐
+        "sit_reminder": True,
+        "sit_interval_min": 45,        # 连续久坐多少分钟提醒
+        "sit_snooze_min": 10,
+        "auto_away_reset": True,       # 长时间无键鼠输入自动视为已起身
+        # 喝水
+        "water_reminder": True,
+        "water_interval_min": 60,
+        "water_snooze_min": 15,
+        # 身体档案（用于水分评估）
+        "weight_kg": 62.0,
+        "sex": "female",               # female | male | other
+        "activity": "light",           # sedentary | light | moderate | active
+    },
 }
 
 
@@ -419,6 +435,28 @@ class ConfigStore:
             sysc["language"] = "zh_CN"
         for key in ("autostart", "start_minimized", "check_updates"):
             sysc[key] = bool(sysc.get(key, DEFAULTS["system"][key]))
+
+        health = data.setdefault("health", {})
+        for key in ("enabled", "sit_reminder", "water_reminder", "auto_away_reset"):
+            health[key] = bool(health.get(key, DEFAULTS["health"][key]))
+        for key, low, high in (
+            ("sit_interval_min", 5, 240),
+            ("sit_snooze_min", 1, 120),
+            ("water_interval_min", 10, 360),
+            ("water_snooze_min", 1, 180),
+        ):
+            try:
+                health[key] = max(low, min(high, int(health.get(key, DEFAULTS["health"][key]) or low)))
+            except (TypeError, ValueError):
+                health[key] = DEFAULTS["health"][key]
+        try:
+            health["weight_kg"] = max(25.0, min(250.0, float(health.get("weight_kg", 62.0) or 62.0)))
+        except (TypeError, ValueError):
+            health["weight_kg"] = 62.0
+        if health.get("sex") not in ("female", "male", "other"):
+            health["sex"] = "female"
+        if health.get("activity") not in ("sedentary", "light", "moderate", "active"):
+            health["activity"] = "light"
         return data
 
 

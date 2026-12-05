@@ -25,11 +25,14 @@ class TrayManager(QObject):
     link_toggled = pyqtSignal(bool)
     exit_requested = pyqtSignal()
 
-    def __init__(self, config: ConfigStore, scheduler, link_manager=None, parent: Optional[QObject] = None) -> None:
+    def __init__(self, config: ConfigStore, scheduler, link_manager=None, health=None,
+                 parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self._cfg = config
         self._scheduler = scheduler
         self._link = link_manager
+        self._health = health
+        self._health_label = ""
 
         self.icon = QSystemTrayIcon(parent)
         self.icon.setIcon(create_tray_icon("idle"))
@@ -75,6 +78,15 @@ class TrayManager(QObject):
         self.action_link.triggered.connect(self._on_link_toggled)
         menu.addAction(self.action_link)
 
+        if self._health is not None:
+            menu.addSeparator()
+            self.action_drink = QAction(tr("health_drink"), menu)
+            self.action_drink.triggered.connect(lambda: self._health.drink(250))
+            menu.addAction(self.action_drink)
+            self.action_stand = QAction(tr("health_stand"), menu)
+            self.action_stand.triggered.connect(lambda: self._health.stand())
+            menu.addAction(self.action_stand)
+
         self.action_autostart = QAction(tr("tray_autostart"), menu)
         self.action_autostart.setCheckable(True)
         self.action_autostart.setChecked(is_autostart_enabled())
@@ -110,7 +122,13 @@ class TrayManager(QObject):
         if self._link is not None and self._link.state == "connected":
             peer = self._link.peer or {}
             extra = f"\n🔗 {peer.get('name', '')}"
+        if self._health_label:
+            extra += f"\n💧 {self._health_label}"
         self.icon.setToolTip(tr("tray_tooltip", next=nxt) + extra)
+
+    def set_health_label(self, text: str) -> None:
+        self._health_label = text
+        self.update_tooltip()
 
     def notify(self, title: str, body: str = "", kind: str = "info") -> None:
         icon = {
