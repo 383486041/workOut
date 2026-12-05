@@ -30,6 +30,7 @@ dist/
 config.json
 config.json.bak
 weather.json
+health.json
 logs/
 *.log
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import socket
-import threading
 import time
 
 import pytest
@@ -14,6 +13,17 @@ from app.link.discovery import Beacon, Listener, lan_ips
 from tests.conftest import free_port, wait_until
 
 
+def make_listener(**kwargs):
+    """创建一个可用的 Listener；端口被占用时自动重试（测试并行时很常见）。"""
+    for _ in range(8):
+        port = free_port()
+        listener = Listener(discovery_port=port, **kwargs)
+        if listener.start():
+            return listener, port
+        listener.stop()
+    pytest.skip("没有可用的 UDP 端口")
+
+
 def test_lan_ips_returns_strings():
     ips = lan_ips()
     assert isinstance(ips, list)
@@ -21,10 +31,8 @@ def test_lan_ips_returns_strings():
 
 
 def test_beacon_and_listener_find_each_other():
-    port = free_port()
     found = []
-    listener = Listener(discovery_port=port, on_found=lambda d: found.append(d), self_id="self-1")
-    assert listener.start() is True
+    listener, port = make_listener(on_found=lambda d: found.append(d), self_id="self-1")
     beacon = Beacon(name="我的电脑", device_id="dev-1", port=24800, discovery_port=port,
                     pin_required=True, app_version="2.0.0", interval=0.2)
     beacon.start()
@@ -35,7 +43,7 @@ def test_beacon_and_listener_find_each_other():
         assert device["id"] == "dev-1"
         assert device["port"] == 24800
         assert device["pin"] is True
-        assert device["ip"] in ("127.0.0.1", "::1") or device["ip"]
+        assert device["ip"]
         assert listener.list_devices()
     finally:
         beacon.stop()
@@ -43,10 +51,8 @@ def test_beacon_and_listener_find_each_other():
 
 
 def test_listener_ignores_self_and_bad_packets():
-    port = free_port()
     found = []
-    listener = Listener(discovery_port=port, on_found=lambda d: found.append(d), self_id="me")
-    assert listener.start() is True
+    listener, port = make_listener(on_found=lambda d: found.append(d), self_id="me")
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         # 自己的信标
@@ -73,10 +79,8 @@ def test_listener_ignores_self_and_bad_packets():
 
 @pytest.mark.slow
 def test_device_expires_after_ttl():
-    port = free_port()
     lost = []
-    listener = Listener(discovery_port=port, on_lost=lambda d: lost.append(d), self_id="me")
-    assert listener.start() is True
+    listener, port = make_listener(on_lost=lambda d: lost.append(d), self_id="me")
     beacon = Beacon(name="temp", device_id="temp-1", port=1, discovery_port=port, interval=0.2)
     beacon.start()
     try:
@@ -98,17 +102,7 @@ def test_beacon_update_fields():
 
 
 def test_listener_bind_conflict_is_reported():
-    # 端口可能恰好被其它测试占用：重试几次，保证拿到一个可用端口
-    first = None
-    port = 0
-    for _ in range(8):
-        port = free_port()
-        candidate = Listener(discovery_port=port)
-        if candidate.start():
-            first = candidate
-            break
-    if first is None:
-        pytest.skip("没有可用的 UDP 端口")
+    first, port = make_listener()
     errors = []
     second = Listener(discovery_port=port, on_error=lambda e: errors.append(e))
     try:

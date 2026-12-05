@@ -231,7 +231,7 @@ class SitCard(HealthCard):
 
     def set_minutes(self, minutes: float) -> None:
         self.detail.setText(f"已经连续坐了 {minutes:.0f} 分钟，起来走走吧。")
-        self.tip.setText("💡 " + random.choice(STRETCH_TIPS))
+        self.tip.setText("拉伸建议：" + random.choice(STRETCH_TIPS))
 
     def start_animations(self) -> None:
         self.arrow.start()
