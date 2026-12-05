@@ -260,9 +260,17 @@ class FullscreenPopup(QWidget):
                 f" border-radius: {skin_obj.radius}px; }}"
                 f"QFrame#PopupCard QLabel {{ background: transparent; border: none; }}"
             )
-            self.card_holder.setGraphicsEffect(
-                hard_shadow_effect(self.card_holder, skin_obj.shadow_offset, skin_obj.border)
-            )
+            if skin_obj.hard_shadow:
+                self.card_holder.setGraphicsEffect(
+                    hard_shadow_effect(self.card_holder, skin_obj.shadow_offset, skin_obj.border)
+                )
+            else:
+                from PyQt6.QtWidgets import QGraphicsDropShadowEffect
+                soft = QGraphicsDropShadowEffect(self.card_holder)
+                soft.setBlurRadius(48)
+                soft.setColor(QColor(0, 0, 0, 95 if skin_obj.is_light else 155))
+                soft.setOffset(0, 16)
+                self.card_holder.setGraphicsEffect(soft)
         else:
             self.card.setStyleSheet(
                 f"QFrame#PopupCard {{ background: rgba(13, 20, 38, 0.72);"
@@ -293,7 +301,7 @@ class FullscreenPopup(QWidget):
         else:
             self.title_bubble.setMinimumHeight(88)
             self.title_bubble.set_style("transparent", "transparent", 0, 0)
-            self.title_bubble.set_color(str(appearance.get("title_color", "#FFFFFF")))
+            self.title_bubble.set_color(skin_obj.text if comic else str(appearance.get("title_color", "#FFFFFF")))
 
         self.subtitle_label.setText(str(reminder.get("subtitle") or ""))
         sub_font = QFont(family, int(appearance.get("subtitle_size", 18) or 18))
@@ -327,7 +335,7 @@ class FullscreenPopup(QWidget):
         dim_color = skin_obj.text_dim if comic else TEXT_DIM
         faint_color = skin_obj.text_faint if comic else TEXT_FAINT
         self.date_label.setStyleSheet(f"color: {dim_color}; font-size: 13px; font-weight: {'700' if comic else '500'};")
-        if comic:
+        if comic and skin_obj.hard_shadow:
             self.badge_text.setStyleSheet(
                 f"color: {skin_obj.on_accent}; background: {skin_obj.accent};"
                 f" border: 2px solid {skin_obj.border}; border-radius: 6px;"
@@ -346,12 +354,15 @@ class FullscreenPopup(QWidget):
         snooze = int(reminder.get("snooze_minutes", 5) or 5)
         self.btn_snooze.setText(tr("reminder_later", minutes=snooze))
         self._snooze_minutes = snooze
-        if comic:
+        if comic and skin_obj.hard_shadow:
             btn_r = 0 if skin_obj.radius == 0 else max(4, skin_obj.radius - 4)
             self.btn_confirm.set_colors(skin_obj.accent, skin_obj.on_accent,
                                         skin_obj.border, 3, 5, btn_r)
             self.btn_snooze.set_colors(skin_obj.surface, skin_obj.text,
                                        skin_obj.border, 3, 5, btn_r)
+        elif comic:
+            self.btn_confirm.set_soft(skin_obj.accent, skin_obj.accent, skin_obj.on_accent, 12)
+            self.btn_snooze.set_soft(skin_obj.surface_2, skin_obj.surface_2, skin_obj.text, 12)
         else:
             self.btn_confirm.set_soft("#5B8CFF", "#22D3EE", "#FFFFFF", 12)
             self.btn_snooze.set_soft("#1D2947", "#1D2947", "#E8EEF9", 12)
@@ -363,10 +374,15 @@ class FullscreenPopup(QWidget):
         self.ring.setVisible(show_clock)
 
         # ---- 进度条 ----
-        if comic:
+        if comic and skin_obj.hard_shadow:
             self.progress_bar.setFixedHeight(14)
             self.progress_bar.setStyleSheet(
                 f"background: #FFFFFF; border: 2px solid {skin_obj.border}; border-radius: 7px;"
+            )
+        elif comic:
+            self.progress_bar.setFixedHeight(8)
+            self.progress_bar.setStyleSheet(
+                f"background: {skin_obj.surface_2}; border: none; border-radius: 4px;"
             )
             self.progress_fill.setStyleSheet(
                 f"background: {skin_obj.accent}; border-radius: 5px;"

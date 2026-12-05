@@ -47,6 +47,9 @@ SKIN_PET_BOUNDS = {
     "manga": QRectF(24, 128, 212, 68),
     "pop": QRectF(44, 128, 172, 58),
     "pixel": QRectF(28, 138, 204, 54),
+    "reimu": QRectF(46, 134, 168, 56),
+    "marisa": QRectF(36, 138, 188, 54),
+    "reimari": QRectF(38, 146, 184, 42),
 }
 
 # 各装扮在 260×212 基准尺寸下的铭牌安全区（避开插画中的挂钟/咖啡杯/围巾等元素）
@@ -272,22 +275,24 @@ class DesktopWidget(QWidget):
         plaque = QRectF(bounds.x() * s, bounds.y() * s, bounds.width() * s, bounds.height() * s)
         narrow = plaque.width() < 180 * s
 
+        tight = plaque.height() <= 46 * s
+
         # 1. 天气小字（顶部留白，绝不压边框）
         weather = self._weather_text or ""
         if weather:
-            font_weather = QFont("Microsoft YaHei UI", max(6, int((6.5 if narrow else 7.2) * s)))
+            font_weather = QFont("Microsoft YaHei UI", max(6, int((6.0 if tight else (6.5 if narrow else 7.2)) * s)))
             font_weather.setBold(True)
             painter.setFont(font_weather)
             painter.setPen(QColor(skin_obj.text_dim))
             painter.drawText(
-                QRectF(plaque.left() + 4 * s, plaque.top() + 1 * s, plaque.width() - 8 * s, 13 * s),
+                QRectF(plaque.left() + 4 * s, plaque.top() + (0.0 if tight else 1.0) * s, plaque.width() - 8 * s, (10.5 if tight else 13.0) * s),
                 Qt.AlignmentFlag.AlignCenter, weather,
             )
 
         # 2. 主倒计时（高对比粗体，清晰易读）
-        cd_pt = (13.5 if narrow else 15.5) * s
+        cd_pt = (12.5 if tight else (13.5 if narrow else 15.5)) * s
         cd_font = QFont("Segoe UI", max(9, int(cd_pt)), QFont.Weight.Black)
-        cd_rect = QRectF(plaque.left() + 2 * s, plaque.top() + 12.5 * s, plaque.width() - 4 * s, 22 * s)
+        cd_rect = QRectF(plaque.left() + 2 * s, plaque.top() + (9.5 if tight else 12.5) * s, plaque.width() - 4 * s, (18.0 if tight else 22.0) * s)
         painter.setFont(cd_font)
         # 轻硬投影提升立体感
         if skin_obj.key == "comic":
@@ -300,10 +305,15 @@ class DesktopWidget(QWidget):
             painter.drawText(cd_rect.translated(1.5 * s, 1.5 * s), Qt.AlignmentFlag.AlignCenter, self._countdown)
             painter.setPen(QColor("#2E114D"))
             painter.drawText(cd_rect, Qt.AlignmentFlag.AlignCenter, self._countdown)
-        elif skin_obj.key == "pixel":
+        elif skin_obj.key in ("pixel", "marisa", "reimari"):
             painter.setPen(QColor("#FFE066"))
             painter.drawText(cd_rect.translated(1.5 * s, 1.5 * s), Qt.AlignmentFlag.AlignCenter, self._countdown)
-            painter.setPen(QColor("#1D1A2F"))
+            painter.setPen(QColor(skin_obj.text))
+            painter.drawText(cd_rect, Qt.AlignmentFlag.AlignCenter, self._countdown)
+        elif skin_obj.key == "reimu":
+            painter.setPen(QColor("#FECDD3"))
+            painter.drawText(cd_rect.translated(1.5 * s, 1.5 * s), Qt.AlignmentFlag.AlignCenter, self._countdown)
+            painter.setPen(QColor("#2D0E14"))
             painter.drawText(cd_rect, Qt.AlignmentFlag.AlignCenter, self._countdown)
         else:
             painter.setPen(QColor("#0D0D0D"))
@@ -311,9 +321,9 @@ class DesktopWidget(QWidget):
 
         # 3. 漫画进度条
         bar_w = plaque.width() - (22 if narrow else 28) * s
-        bar_h = 6.5 * s
+        bar_h = (5.0 if tight else 6.5) * s
         bar_x = plaque.center().x() - bar_w / 2.0
-        bar_y = plaque.top() + 35.5 * s
+        bar_y = plaque.top() + (27.5 if tight else 35.5) * s
         bar_rect = QRectF(bar_x, bar_y, bar_w, bar_h)
         painter.setPen(QPen(QColor(skin_obj.border), max(1.3, 1.8 * s)))
         painter.setBrush(QBrush(QColor("#FFFFFF")))
@@ -340,7 +350,7 @@ class DesktopWidget(QWidget):
         else:
             text = self._sub_text or "下班倒计时"
         painter.drawText(
-            QRectF(plaque.left() + 4 * s, plaque.top() + 43.0 * s, plaque.width() - 8 * s, 13 * s),
+            QRectF(plaque.left() + 4 * s, plaque.top() + (33.0 if tight else 43.0) * s, plaque.width() - 8 * s, (10.5 if tight else 13.0) * s),
             Qt.AlignmentFlag.AlignCenter, text,
         )
 

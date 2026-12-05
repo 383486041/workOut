@@ -57,7 +57,7 @@ class SkinCard(QPushButton):
         self.skin = skin_obj
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedSize(168, 96)
+        self.setFixedSize(184, 96)
 
     @safe_paint
     def paintEvent(self, _event) -> None:  # noqa: ANN001
@@ -71,7 +71,7 @@ class SkinCard(QPushButton):
         painter.drawRoundedRect(rect, 12, 12)
 
         # 迷你插画/面板缩略图
-        panel = QRectF(12, 16, 78, 56)
+        panel = QRectF(10, 18, 72, 54)
         if s.hard_shadow:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(s.border))
@@ -117,15 +117,15 @@ class SkinCard(QPushButton):
         painter.drawRoundedRect(panel, 8, 8)
 
         # 名称
-        font = QFont("Microsoft YaHei UI", 10, QFont.Weight.Bold)
+        font = QFont("Microsoft YaHei UI", 9 if len(s.name) >= 5 else 10, QFont.Weight.Bold)
         painter.setFont(font)
         painter.setPen(QColor(s.text))
-        painter.drawText(QRectF(100, 20, self.width() - 110, 22),
+        painter.drawText(QRectF(90, 22, self.width() - 96, 22),
                          Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, s.name)
         font_small = QFont("Microsoft YaHei UI", 8)
         painter.setFont(font_small)
         painter.setPen(QColor(s.text_dim))
-        painter.drawText(QRectF(100, 44, self.width() - 110, 18),
+        painter.drawText(QRectF(90, 46, self.width() - 96, 18),
                          Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, s.key)
 
         if self.isChecked():
@@ -297,11 +297,13 @@ class PopupPreview(QWidget):
         title_font = QFont(family, max(8, int(int(appearance.get("title_size", 44)) * 0.34)))
         title_font.setBold(True)
         self.title.setFont(title_font)
-        if comic:
+        if comic and skin_obj.bubble:
             self.title.setStyleSheet(
                 f"color: {skin_obj.bubble_text}; background: {skin_obj.bubble_bg};"
                 f" border: 2px solid {skin_obj.border}; border-radius: 8px; padding: 4px 10px;"
             )
+        elif comic:
+            self.title.setStyleSheet(f"color: {skin_obj.text}; background: transparent;")
         else:
             self.title.setStyleSheet(
                 f"color: {appearance.get('title_color', '#FFFFFF')}; background: transparent;"

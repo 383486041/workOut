@@ -132,7 +132,41 @@ PIXEL = Skin(
     bubble_bg="#FFE066", bubble_text="#1D1A2F",
 )
 
-SKINS: Dict[str, Skin] = {s.key: s for s in (GLASS, COMIC, MANGA, POP, PIXEL)}
+
+REIMU = Skin(
+    key="reimu", name_zh="博丽灵梦", name_en="Reimu",
+    bg="#F6F1EB", surface="#FCF9F5", surface_2="#EFE7DF", surface_3="#E5D9CE",
+    text="#38292A", text_dim="#755D5F", text_faint="#A08B8D",
+    accent="#B8444E", accent_2="#C89352", border="#DDD0C8",
+    border_width=1, radius=18, hard_shadow=False, shadow_offset=(0, 18),
+    background="reimu", halftone=False, speed_lines=False, bubble=False,
+    outline_text=False, card_bg="rgba(252, 249, 245, 0.90)", on_accent="#FFFFFF", dot_color="#B8444E",
+    bubble_bg="transparent", bubble_text="#38292A",
+)
+
+MARISA = Skin(
+    key="marisa", name_zh="雾雨魔理沙", name_en="Marisa",
+    bg="#141724", surface="#1B1F30", surface_2="#23283D", surface_3="#2C324B",
+    text="#ECEFF7", text_dim="#A3ACC4", text_faint="#727C96",
+    accent="#D4A843", accent_2="#8B9DC3", border="rgba(212, 168, 67, 0.25)",
+    border_width=1, radius=18, hard_shadow=False, shadow_offset=(0, 18),
+    background="marisa", halftone=False, speed_lines=False, bubble=False,
+    outline_text=False, card_bg="rgba(22, 26, 40, 0.84)", on_accent="#141724", dot_color="#D4A843",
+    bubble_bg="transparent", bubble_text="#ECEFF7",
+)
+
+REIMARI = Skin(
+    key="reimari", name_zh="灵梦&魔理沙", name_en="Reimu & Marisa",
+    bg="#F3EFF2", surface="#FBF9FA", surface_2="#EAE3E8", surface_3="#DFD5DC",
+    text="#2F293A", text_dim="#6A5F78", text_faint="#978CA5",
+    accent="#B54C63", accent_2="#C79A52", border="#DBD2DA",
+    border_width=1, radius=18, hard_shadow=False, shadow_offset=(0, 18),
+    background="reimari", halftone=False, speed_lines=False, bubble=False,
+    outline_text=False, card_bg="rgba(251, 249, 250, 0.88)", on_accent="#FFFFFF", dot_color="#B54C63",
+    bubble_bg="transparent", bubble_text="#2F293A",
+)
+
+SKINS: Dict[str, Skin] = {s.key: s for s in (GLASS, COMIC, MANGA, POP, PIXEL, REIMU, MARISA, REIMARI)}
 DEFAULT_SKIN = "glass"
 
 _MODE_TO_SKIN = {
@@ -140,6 +174,9 @@ _MODE_TO_SKIN = {
     "screentone": "manga",
     "pop": "pop",
     "pixel": "pixel",
+    "reimu": "reimu",
+    "marisa": "marisa",
+    "reimari": "reimari",
 }
 
 
@@ -718,4 +755,20 @@ def paint_comic_background(painter: QPainter, w: int, h: int, mode: str,
         gradient.setColorAt(0.0, QColor("#1D1A3B"))
         gradient.setColorAt(0.55, QColor("#7B4B94"))
         gradient.setColorAt(1.0, QColor("#F4A261"))
+        painter.fillRect(rect, QBrush(gradient))
+
+    elif mode in ("reimu", "marisa", "reimari"):
+        gradient = QLinearGradient(0, 0, w, h)
+        if mode == "reimu":
+            gradient.setColorAt(0.0, QColor("#FFE4E6"))
+            gradient.setColorAt(0.5, QColor("#FFFDFB"))
+            gradient.setColorAt(1.0, QColor("#FDE68A"))
+        elif mode == "marisa":
+            gradient.setColorAt(0.0, QColor("#1E1B4B"))
+            gradient.setColorAt(0.5, QColor("#FEF9C3"))
+            gradient.setColorAt(1.0, QColor("#312E81"))
+        else:
+            gradient.setColorAt(0.0, QColor("#FFE4E6"))
+            gradient.setColorAt(0.5, QColor("#FFFDF5"))
+            gradient.setColorAt(1.0, QColor("#FEF08A"))
         painter.fillRect(rect, QBrush(gradient))

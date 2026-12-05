@@ -14,8 +14,11 @@ from app.ui.skins import (  # noqa: E402
     COMIC,
     GLASS,
     MANGA,
+    MARISA,
     PIXEL,
     POP,
+    REIMARI,
+    REIMU,
     SKINS,
     ComicButton,
     SpeechBubble,
@@ -62,7 +65,10 @@ def ctx(tmp_path, qapp):
 
 
 def test_skin_registry():
-    assert set(SKINS) == {"glass", "comic", "manga", "pop", "pixel"}
+    assert set(SKINS) == {"glass", "comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"}
+    assert skin("reimu") is REIMU
+    assert skin("marisa") is MARISA
+    assert skin("reimari") is REIMARI
     assert skin("pixel") is PIXEL
     assert PIXEL.radius == 0
     assert skin(None) is GLASS
@@ -149,7 +155,7 @@ def test_widget_with_every_skin(ctx):
             assert not widget.grab().isNull()
         # 紧凑模式
         ctx["config"].set("widget.compact", True, notify=False)
-        for key in ("comic", "manga", "pop", "pixel"):
+        for key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"):
             ctx["config"].set("appearance.skin", key, notify=False)
             widget.apply_config()
             widget.refresh()
