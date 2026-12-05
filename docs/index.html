@@ -409,9 +409,9 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
   <div class="wrap">
     <div class="eyebrow">Skins</div>
     <h2>12 套皮肤，一键切换整套视觉</h2>
-    <p class="sub">玻璃拟态、美漫、日漫、波普、像素，再加角色与场景皮肤 —— 描边粗细、圆角、硬投影、背景、网点、集中线、气泡、按钮的按压手感都会一起变。</p>
+    <p class="sub">玻璃拟态、美漫、日漫、波普、像素，再加东方 Project 与治愈场景 —— 描边粗细、圆角、硬投影、背景、网点、集中线、气泡与按钮的按压手感都会一起变。</p>
 
-    <div class="shot" style="margin-top:24px"><img src="assets/skins-overview.png" alt="12 套皮肤总览"></div>
+    <div class="shot" style="margin-top:24px"><img src="assets/skins-popups.png" alt="12 套皮肤全屏提醒总览"></div>
 
     <div class="grid g3" style="margin-top:22px">
       <div class="card reveal"><span class="tag">玻璃拟态</span><h3>深色毛玻璃</h3><p>柔和投影与渐变强调色，安静、耐看，适合长时间盯着看。</p></div>
@@ -434,15 +434,15 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
         <h3>挂件会随天气自动换装</h3>
         <p>每套皮肤都有晴天、雨天、寒冷、酷暑四套立绘：下雨撑起荷叶伞，冬天围上围巾，高温戴上墨镜切西瓜。</p>
         <div class="shot" style="background:transparent;border:none">
-          <img src="assets/skins-weather-costumes.png" alt="各皮肤天气换装">
+          <img src="assets/skins-widgets-grid.png" alt="各皮肤桌面挂件">
         </div>
       </div>
       <div class="card reveal">
-        <span class="tag">默认 2D 猫</span>
-        <h3>8 种时段 / 天气装扮</h3>
-        <p>默认猫咪会跟着时间与天气换装：晨间咖啡、午间打盹、晚间庆祝、深夜睡帽，还有雨天、降雪与酷暑专属造型。</p>
+        <span class="tag">紧凑胶囊</span>
+        <h3>12 套皮肤都能收成胶囊</h3>
+        <p>不想占桌面时，一键收成紧凑胶囊，只留倒计时与状态；12 套皮肤各有对应配色。</p>
         <div class="shot" style="background:transparent;border:none">
-          <img src="assets/widget-costumes.png" alt="默认猫咪装扮">
+          <img src="assets/widgets-compact.png" alt="紧凑胶囊模式">
         </div>
       </div>
     </div>
@@ -455,7 +455,7 @@ footer a{color:var(--dim)}footer a:hover{color:var(--text)}
     <div class="eyebrow">Benchmarks</div>
     <h2>快，而且省</h2>
     <p class="sub">以下数据由 <code>pytest tests/test_stress.py -s</code> 在单机回环环境实测（Python 3.13 / Windows）。</p>
-    <div class="bench">
+    <div class="bench" id="bench">
       <div class="bar-row"><span>JSON 控制帧编解码</span><div class="bar-track"><div class="bar-fill" data-w="26"></div></div><span class="bar-val">428,000 帧/秒</span></div>
       <div class="bar-row"><span>鼠标二进制帧</span><div class="bar-track"><div class="bar-fill" data-w="100"></div></div><span class="bar-val">1,700,000 帧/秒</span></div>
       <div class="bar-row"><span>边缘检测</span><div class="bar-track"><div class="bar-fill" data-w="69"></div></div><span class="bar-val">1,175,000 次/秒</span></div>

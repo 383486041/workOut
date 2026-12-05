@@ -4,14 +4,14 @@
 
 # WorkOut
 
-**准时下班提醒 + 跨设备鼠标键盘 + 把文件拖到屏幕边缘就传到另一台电脑**
+**准时下班提醒 · 12 套主题皮肤与天气换装 · 双机键鼠共享与边缘拖传文件**
 
-[English](README_EN.md) · [官网 / Landing Page](https://383486041.github.io/workOut/) · [报告问题](https://github.com/383486041/workOut/issues)
+[English](README_EN.md) · [官网 / Landing Page](https://383486041.github.io/workOut/) · [下载](https://github.com/383486041/workOut/releases) · [报告问题](https://github.com/383486041/workOut/issues)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B8CFF?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-22D3EE?style=flat-square)](pyproject.toml)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-34D399?style=flat-square)]()
-[![Tests](https://img.shields.io/badge/tests-199%20passing-34D399?style=flat-square)](tests/)
+[![Skins](https://img.shields.io/badge/Skins-12%20themes-F59E0B?style=flat-square)](#-12-套皮肤与天气换装)
 [![Dependencies](https://img.shields.io/badge/deps-PyQt6%20only-5B8CFF?style=flat-square)](requirements.txt)
 [![Stars](https://img.shields.io/github/stars/383486041/workOut?style=flat-square&color=FBBF24)](https://github.com/383486041/workOut/stargazers)
 
@@ -19,76 +19,136 @@
 
 ---
 
-## 这是什么
+**WorkOut** 是一款轻量级 **Windows 桌面效率与健康小工具**，把上班族每天最常用的四件事装进一个应用：
 
-WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件事合在一个应用里：
+- ⏰ **准时下班** —— 到点全屏庆祝提醒 + 桌面透明挂件倒计时
+- 🖱 **跨屏协作** —— 一套键鼠控制两台电脑，文件拖到屏幕边缘即传
+- 💧 **健康守护** —— 久坐起身、喝水提醒与身体水分评估
+- 🎨 **12 套皮肤** —— 全屏提醒、挂件、设置中心与健康卡片一键换肤
 
-1. **准时下班** —— 到点全屏提醒，桌面挂件实时倒计时，8 套猫咪装扮随时间和天气自动切换。
-2. **跨屏协作** —— 一套鼠标键盘控制两台电脑；**把文件拖到屏幕边缘，松手就传到另一台电脑**。
-3. **健康** —— 久坐提醒、喝水提醒，以及基于体重/活动量/气温/摄入量的**身体水分（脱水）评估**。
-4. **12 套皮肤** —— 玻璃拟态 / 美漫 / 日漫 / 波普 / 像素 / 灵梦 / 魔理沙 / 灵梦&魔理沙 / 蕾米莉亚 / 十六夜咲夜 / 深夜咖啡馆 / 夏日云野，一键切换整套视觉。
+> 除 `PyQt6` 外无任何第三方运行时依赖：跨屏输入注入、低级钩子与 OLE 拖放全部通过 `ctypes` 直接调用 Win32 API，**无需驱动、无需运行库、零遥测**。
 
-> 零额外依赖：除 PyQt6 外全部基于 `ctypes` 直接调用 Win32 API（SendInput / 低级钩子 / OLE 拖放），不装驱动、不装运行库。
+## 📖 目录
+
+| 功能与体验 | 上手与细节 |
+| --- | --- |
+| [✨ 核心能力](#-核心能力) | [🚀 快速开始](#-快速开始) |
+| [🎨 12 套皮肤与天气换装](#-12-套皮肤与天气换装) | [📊 性能基准](#-性能基准) |
+| [⏰ 下班提醒与桌面挂件](#-下班提醒与桌面挂件) | [🏗 架构与项目结构](#-架构与项目结构) |
+| [🖱 跨屏协作](#-跨屏协作workout-link) | [🧪 开发与测试](#-开发与测试) |
+| [💧 健康守护](#-健康守护) | [❓ 常见问题](#-常见问题) |
+
+---
+
+## ✨ 核心能力
+
+| | |
+| --- | --- |
+| ⏰ **准时下班**<br>多个提醒时间点、全屏庆祝提醒、工时进度环、桌面挂件倒计时 | 🖱 **跨屏协作**<br>一套键鼠接管两台电脑，剪贴板双向同步，拖文件到边缘即传 |
+| 💧 **健康守护**<br>久坐与喝水提醒，基于体重 / 气温 / 活动量的身体水分评估 | 🎨 **12 套皮肤**<br>玻璃拟态、漫画、像素、东方 Project、治愈场景，附天气换装 |
+
+### 🖼 预览
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/demo.gif" alt="全屏下班提醒（主题轮播）"></td>
+<td width="50%"><img src="docs/assets/demo.gif" alt="全屏下班提醒"></td>
 <td width="50%"><img src="docs/assets/settings-dashboard.png" alt="设置中心"></td>
 </tr>
 <tr>
-<td align="center">到点全屏提醒（7 套主题 + 极光动效）</td>
+<td align="center">到点全屏提醒（多主题与动效）</td>
 <td align="center">设置中心（所有更改即时生效）</td>
 </tr>
 </table>
 
 ---
 
-## ✨ 特性一览
+## 🎨 12 套皮肤与天气换装
 
-### 🖱 跨屏协作（WorkOut Link）
+皮肤会一键同步作用于**全屏提醒、桌面挂件（完整立绘 & 紧凑胶囊）、设置中心与健康提醒卡片**。每套皮肤均配有定制全屏背景插画、透明抠图挂件，以及**雨天 / 寒冷 / 酷暑独立换装**；默认皮肤额外提供 8 套随时间与天气自动切换的 2D 猫咪立绘。
+
+| 皮肤 | Key | 分类 | 视觉风格与挂件 |
+| --- | --- | --- | --- |
+| **玻璃拟态**（默认） | `glass` | 默认 | 深色毛玻璃、极光 / 星尘 / 星河 / 水墨动效、8 套 2D 贴纸橘猫 |
+| **美漫风** | `comic` | 漫画 / 像素 | 黄蓝撞色美漫分镜、粗黑墨线与硬投影、披风橘猫 |
+| **黑白日漫** | `manga` | 漫画 / 像素 | 纯黑白少年漫集中线与网点纸、G 笔日漫猫 |
+| **波普糖果** | `pop` | 漫画 / 像素 | 原宿波普糖果插画、深紫墨线、爱心墨镜糖果猫 |
+| **像素风** | `pixel` | 漫画 / 像素 | 16-bit 复古日落城市、零圆角 RPG 对话框、蓝巾像素猫 |
+| **博丽灵梦** | `reimu` | 东方 Project | 博丽神社廊下品茶插画、和纸暖白卡片与绯红点缀、Q 版灵梦 |
+| **雾雨魔理沙** | `marisa` | 东方 Project | 静谧月夜扫帚插画、护眼暗色星金卡片、Q 版魔理沙 |
+| **灵梦 & 魔理沙** | `reimari` | 东方 Project | 神社廊下双人茶歇插画、柔雾暖白卡片、Q 版双人挂件 |
+| **蕾米莉亚** | `remilia` | 东方 Project | 红魔馆满月阳台插画、暗绒绯红护眼卡片、Q 版蕾米 |
+| **十六夜咲夜** | `sakuya` | 东方 Project | 红魔馆午后怀表插画、银灰藏蓝卡片、Q 版咲夜 |
+| **深夜咖啡馆** | `lofi` | 氛围治愈 | 雨夜暖灯与眠猫插画、焦糖深咖护眼卡片、咖啡师橘猫 |
+| **夏日云野** | `ghibli` | 氛围治愈 | 夏日草坡公交站插画、鼠尾草绿卡片、草帽猫 |
+
+<div align="center">
+<img src="docs/assets/skins-popups.png" width="860" alt="12 套皮肤全屏提醒总览">
+</div>
+
+**桌面挂件（完整立绘 / 紧凑胶囊）**
+
+<div align="center">
+<img src="docs/assets/skins-widgets-grid.png" width="860" alt="12 套皮肤桌面挂件总览">
+<br>
+<img src="docs/assets/widgets-compact.png" width="860" alt="12 套皮肤紧凑胶囊模式">
+</div>
+
+<details>
+<summary><b>展开查看 12 套皮肤 × 8 种时间 / 天气状态完整长图（96 态）</b></summary>
+<br>
+<div align="center">
+<img src="docs/assets/skins-showcase-long.png" width="860" alt="12 套皮肤 × 8 状态完整长图">
+</div>
+</details>
+
+> **自定义换装**：在 `app/resources/skins/` 放置 `pet_<皮肤key>_<状态>.png` 即可覆盖对应立绘，状态支持
+> `morning` / `noon` / `afternoon` / `evening` / `night` / `rain` / `cold` / `hot`。
+
+---
+
+## ⏰ 下班提醒与桌面挂件
 
 | 能力 | 说明 |
 | --- | --- |
-| **共享鼠标** | 把光标顶到屏幕边缘即可「跨」到另一台电脑，再顶回来即可返回 |
-| **共享键盘** | 跨屏后键盘同步跟随（Esc 可在被控端夺回控制权） |
-| **拖文件跨设备** | 拖拽文件顶到屏幕边缘 → 边缘出现「传送门」→ 松手即开始传输 |
-| **剪贴板同步** | 文本双向同步；复制文件后另一台电脑可直接粘贴 |
-| **局域网自动发现** | 主控端 UDP 广播，从机一键连接，无需记 IP |
-| **配对码** | 可选 PIN 校验，只有输对才能接入 |
-| **分片 + 校验** | 256KB 分片、确认窗口背压、流式 SHA-256 校验、重名自动去重、目录自动打包 |
-| **进度可视化** | 传输列表实时进度、速度，可随时取消 |
+| **多时间点 + 工作日** | 如 17:55 收拾工位、18:00 打卡；周一至周日任意组合 |
+| **全屏提醒** | 实时时钟、今日工时进度环与彩带；默认皮肤支持 9 套配色与 5 种动效 |
+| **2D 桌面挂件** | 8 款 2D 贴纸橘猫随时间和天气自动切换；支持拖拽记忆、置顶、锁定、缩放与紧凑胶囊模式 |
+| **贪睡与快捷键** | 「再忙 5 分钟」、自动关闭倒计时、`Esc` / `Enter` / `S` 快捷键 |
+| **休眠补提醒** | 系统休眠错过整分后，2 分钟内自动补发提醒 |
+
+<div align="center">
+<img src="docs/assets/widget-morning.png" width="180" alt="晨间咖啡">
+<img src="docs/assets/widget-afternoon.png" width="180" alt="午后期待">
+<img src="docs/assets/widget-rain.png" width="180" alt="雨天">
+<img src="docs/assets/widget-cold.png" width="180" alt="寒冷">
+</div>
+
+---
+
+## 🖱 跨屏协作（WorkOut Link）
+
+| 能力 | 说明 |
+| --- | --- |
+| **共享鼠标与键盘** | 光标顶到屏幕边缘即可跨到另一台电脑，键盘同步跟随；被控端按 `Esc` 立即夺回控制权 |
+| **边缘拖传文件** | 拖拽文件顶到屏幕边缘，传送门亮起后松手即传；256 KB 分片 + 流式 SHA-256 校验 + 目录自动打包 |
+| **剪贴板同步** | 文本双向同步；支持一端复制文件、另一端直接粘贴 |
+| **局域网自动发现** | 主控端 UDP 广播发现，从机一键连接，支持可选 PIN 配对码 |
 
 <div align="center">
 <img src="docs/assets/link-portal.png" width="86" alt="边缘传送门">
 <img src="docs/assets/settings-link-transfer.png" width="720" alt="传输列表">
 </div>
 
-### ⏰ 下班提醒
+---
+
+## 💧 健康守护
 
 | 能力 | 说明 |
 | --- | --- |
-| **多时间点 + 工作日** | 例如 17:55 收拾工位、18:00 打卡；周一至周日任意组合 |
-| **全屏提醒** | 毛玻璃卡片 + 实时时钟 + 今日工时进度环 + 下班彩带；星河主题带流星、水墨主题带笔触 |
-| **9 套主题 / 5 种动效** | 极光、落日、午夜、深海、森林、玫瑰、星河、水墨、极简；极光流体 / 星尘粒子 / 星河流动 / 水墨晕染 / 静谧极简 |
-| **桌面挂件** | 8 套猫咪装扮（晨间咖啡、午间打盹、午后期待、晚间庆祝、深夜睡帽、雨天、寒冷、酷暑），自动感知时间与天气 |
-| **贪睡 / 自动关闭 / 提示音** | 「再忙 5 分钟」、N 秒后自动关闭、快捷键 `Esc` `Enter` `S` |
-| **自定义文案与配色** | 标题、副标题、字体、字号、颜色、壁纸、遮罩浓度全部可调，实时预览 |
-| **补提醒** | 系统休眠/卡顿错过整分后，2 分钟内仍会提醒 |
-
-<div align="center">
-<img src="docs/assets/widget-morning.png" width="180"><img src="docs/assets/widget-afternoon.png" width="180"><img src="docs/assets/widget-evening.png" width="180"><img src="docs/assets/widget-rain.png" width="180">
-</div>
-
-### 💧 健康（久坐 / 喝水 / 身体水分）
-
-| 能力 | 说明 |
-| --- | --- |
-| **久坐提醒** | 连续久坐到点提醒起身（可调 5-120 分钟）；**3 分钟无键鼠输入自动判定为已起身**；每次提醒随机附一条拉伸建议 |
-| **喝水提醒** | 间隔提醒（10-180 分钟），今日达标后自动停止打扰；支持 +150 / +250 / +500 ml 与自定义 |
-| **身体水分评估** | 每日需水量 = 体重 × 35ml + 活动量 + 高温加成；按清醒时段分摊计算「应喝量」，得出**缺水比例**并分 5 级（充足/良好/轻度/中度/严重） |
-| **多维状态评分** | 水分 / 久坐 / 专注力 / 代谢 四项 0-100 评分与解读 |
-| **可视化** | 人形剪影 + 流动水面 + 上升气泡的「体内水分」动画；今日 24 小时饮水时间轴；近 30 天趋势线；连续达标天数 |
-| **数据本地存储** | `health.json` 记录饮水与起身，跨天自动归档，保留最近 30 天 |
+| **久坐提醒** | 连续久坐到点提醒起身（5–120 分钟可调）；3 分钟无键鼠输入自动判定已起身，每次附随机拉伸建议 |
+| **喝水提醒** | 间隔提醒（10–180 分钟），今日达标后自动免打扰；一键记录 `+150 / +250 / +500 ml` |
+| **身体水分评估** | 每日需水量 = 体重 × 35 ml + 活动量 + 高温加成，按清醒时段估算缺水比例并给出 5 级状态与四维评分 |
+| **本地可视化** | 流动水面人形剪影、24 小时饮水时间轴、近 30 天趋势线，数据仅保存在本机 `health.json` |
 
 <div align="center">
 <img src="docs/assets/settings-health.png" width="720" alt="身体状态">
@@ -97,79 +157,24 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 <img src="docs/assets/health-water-card.png" width="440" alt="喝水提醒">
 </div>
 
-> 水分模型为科普级估算（体重 × 35 ml + 活动量 + 高温加成，缺水比例 = 缺口 ÷ 总体液量），
-> **不构成医疗建议**；如伴随头晕等不适请及时就医。
+> 水分模型为科普级估算，**不构成医疗建议**；如伴随头晕等不适请及时就医。
 
-### 🎨 皮肤（整套视觉一键切换）
-
-| 皮肤 | 风格 |
-| --- | --- |
-| **玻璃拟态**（默认） | 深色毛玻璃、柔和投影、渐变强调色 |
-| **美漫风** | 黄蓝撞色美漫全屏插画、粗黑墨线、硬投影、对话气泡、按压下沉按钮、披风橘猫挂件 |
-| **黑白日漫** | 纯黑白少年漫分镜插画、G 笔集中线、细腻网点纸、日漫猫挂件 |
-| **波普糖果** | 原宿波普糖果插画、高饱和波点、深紫墨线、爱心墨镜糖果猫挂件 |
-| **像素风** | 16-bit 复古日落像素天际线、锐利零圆角 RPG 对话框、硬投影、蓝巾像素猫挂件 |
-| **博丽灵梦** | 博丽神社廊下品茶灵梦插画、和纸暖白柔影卡片与绯红点缀、Q 版灵梦挂件 |
-| **雾雨魔理沙** | 静谧月夜扫帚魔理沙插画、护眼暗色星金卡片、Q 版魔理沙挂件 |
-| **灵梦&魔理沙** | 傍晚神社廊下灵梦&魔理沙双人茶歇插画、柔雾暖白卡片、Q 版双人挂件 |
-| **蕾米莉亚** | 红魔馆满月阳台品茶插画、暗绒绯红护眼卡片、Q 版蕾米挂件 |
-| **十六夜咲夜** | 红魔馆午后怀表女仆插画、银灰藏蓝卡片、Q 版咲夜挂件 |
-| **深夜咖啡馆** | 雨夜暖灯咖啡与眠猫插画、焦糖深咖护眼暗色卡片、咖啡师猫挂件 |
-| **夏日云野** | 治愈系夏日草坡公交站插画、清新鼠尾草绿卡片、草帽猫挂件 |
-
-皮肤会同时作用于**全屏提醒、桌面挂件、设置中心与健康提醒卡片**；挂件还会随天气与时段自动换装
-（晴天 / 雨天 / 寒冷 / 酷暑四套立绘，默认猫咪共 8 种装扮）。
-
-<div align="center">
-<img src="docs/assets/skins-overview.png" width="900" alt="12 套皮肤总览">
-<br><br>
-<img src="docs/assets/popup-comic.png" width="820" alt="美漫风">
-<br>
-<img src="docs/assets/popup-manga.png" width="410" alt="黑白日漫">
-<img src="docs/assets/popup-pop.png" width="410" alt="波普糖果">
-<br>
-<img src="docs/assets/popup-pixel.png" width="820" alt="像素风">
-<br>
-<img src="docs/assets/popup-reimu.png" width="410" alt="博丽灵梦">
-<img src="docs/assets/popup-marisa.png" width="410" alt="雾雨魔理沙">
-<br>
-<img src="docs/assets/popup-reimari.png" width="820" alt="灵梦&魔理沙">
-<br>
-<img src="docs/assets/popup-remilia.png" width="410" alt="蕾米莉亚">
-<img src="docs/assets/popup-sakuya.png" width="410" alt="十六夜咲夜">
-<br>
-<img src="docs/assets/popup-lofi.png" width="410" alt="深夜咖啡馆">
-<img src="docs/assets/popup-ghibli.png" width="410" alt="夏日云野">
-<br><br>
-<img src="docs/assets/widget-comic.png" width="200" alt="漫画猫挂件">
-<img src="docs/assets/widget-manga.png" width="200" alt="日漫猫挂件">
-<img src="docs/assets/widget-pop.png" width="200" alt="波普猫挂件">
-<img src="docs/assets/widget-pixel.png" width="200" alt="像素猫挂件">
-<br>
-<img src="docs/assets/widget-reimu.png" width="200" alt="灵梦挂件">
-<img src="docs/assets/widget-marisa.png" width="200" alt="魔理沙挂件">
-<img src="docs/assets/widget-reimari.png" width="200" alt="灵梦魔理沙挂件">
-<br>
-<img src="docs/assets/widget-remilia.png" width="200" alt="蕾米莉亚挂件">
-<img src="docs/assets/widget-sakuya.png" width="200" alt="咲夜挂件">
-<img src="docs/assets/widget-lofi.png" width="200" alt="咖啡馆猫挂件">
-<img src="docs/assets/widget-ghibli.png" width="200" alt="草帽猫挂件">
-</div>
-
-### 🧩 还有这些
+### 🧩 工程细节
 
 - **开机自启**（注册表，免管理员权限）、**单实例守护**、**中英双语界面**
-- **配置自动迁移**：旧版扁平配置自动升级为新版结构
-- **绘制安全网**：任何绘制异常都不会让程序崩溃
-- **后台零负担**：调度器每秒只做几次整数比较；动效只在可见时运行
+- **配置自动迁移**：旧版扁平配置自动升级为嵌套结构并原子写入
+- **绘制安全网**：所有自绘组件统一包裹异常保护，绘制异常不会导致程序崩溃
+- **后台零负担**：调度器每秒仅执行少量整数比较；动效仅在窗口可见时运行
 
 ---
 
 ## 🚀 快速开始
 
+**系统要求**：Windows 10 / 11；源码运行需 Python 3.9+。
+
 ### 方式一：下载 EXE（推荐）
 
-前往 [Releases](https://github.com/383486041/workOut/releases) 下载 `WorkOut.exe`，双击即可运行（无需 Python）。
+前往 [Releases](https://github.com/383486041/workOut/releases) 下载 `WorkOut.exe`，双击即可运行（无需安装 Python）。
 
 ### 方式二：源码运行
 
@@ -177,19 +182,19 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 git clone https://github.com/383486041/workOut.git
 cd workOut
 pip install -r requirements.txt
-python main.py            # 启动
-python main.py --preview  # 启动后立即预览全屏提醒
-python main.py --minimized
+
+python main.py             # 正常启动
+python main.py --preview   # 启动后立即预览全屏提醒
+python main.py --minimized # 最小化到托盘启动
 ```
 
-### 30 秒用上跨屏协作
+### 30 秒开启跨屏协作
 
-1. **主控端**（你面前这台）：设置 → 跨屏协作 → 启用 → 角色选「主控」，记下显示的局域网地址。
-2. **从机**（另一台电脑）：同样启用 → 角色选「从机」→ 在「局域网设备」里点主控的 **连接**（或手动填地址）。
-3. 把鼠标往屏幕右侧（可在「屏幕布局」里改）一直推 → 光标就「过去」了。
-4. 想传文件：把文件拖到屏幕边缘，看到传送门亮起后松手。
+1. **主控端**：设置 → 跨屏协作 → 启用 → 角色选「主控」，记下局域网地址。
+2. **从机**：同样启用 → 角色选「从机」→ 在「局域网设备」里点击主控的 **连接**。
+3. 把鼠标推向屏幕边缘即可跨屏；拖拽文件到边缘、看到传送门亮起后松手即可传输。
 
-> ⚠️ 如果另一台电脑上有以**管理员权限**运行的窗口，Windows 的 UIPI 会阻止注入 —— 请把 WorkOut 也以管理员身份运行。
+> ⚠️ 若另一台电脑前台是**管理员权限**窗口，Windows UIPI 会阻止输入注入，请将 WorkOut 也以管理员身份运行。
 
 ---
 
@@ -197,37 +202,35 @@ python main.py --minimized
 
 以下数据来自 `pytest tests/test_stress.py -s`（单机回环，Python 3.13 / Windows）：
 
-| 场景 | 指标 |
+| 场景 | 实测指标 |
 | --- | --- |
 | JSON 控制帧编解码 | **428,000 帧/秒**（42.9 MB/s） |
 | 鼠标二进制帧 | **1,700,000 帧/秒** |
 | 边缘检测 | **1,175,000 次/秒** |
-| 4MB 单帧吞吐 | **269 MB/s** |
-| 64MB 文件传输（含 SHA-256 校验） | **129 MB/s** |
-| 40 个小文件并发 | **0.1 秒** |
-| 40 次传输后内存增长 | **771 KB**（无泄漏） |
-| 鼠标事件转发 | **373,000 事件/秒**，对端只收到合并后的最终位置 |
+| 4 MB 单帧吞吐 | **269 MB/s** |
+| 64 MB 文件传输（含 SHA-256 校验） | **129 MB/s** |
+| 40 个小文件并发传输 | **0.1 秒**（内存增长仅 771 KB，无泄漏） |
+| 鼠标事件转发 | **373,000 事件/秒**，对端仅接收合并后的最终位置 |
 | 三年分钟级调度模拟 | **782 次触发，与预期完全一致** |
 
 ---
 
-## 🆚 和同类工具比
+## 🆚 与同类工具对比
 
-| | WorkOut | Input Leap / Barrier | Mouse without Borders |
+| 特性 | WorkOut | Input Leap / Barrier | Mouse without Borders |
 | --- | :---: | :---: | :---: |
-| 共享鼠标键盘 | ✅ | ✅ | ✅ |
-| 剪贴板同步 | ✅ | ✅ | ✅ |
+| 共享鼠标键盘 + 剪贴板同步 | ✅ | ✅ | ✅ |
 | **拖文件到边缘即传输** | ✅ | ❌ | ✅ |
-| 局域网自动发现 | ✅ | ❌（需手动填 IP） | ✅ |
-| 配对码 | ✅ | ❌ | ❌ |
-| 准时下班提醒 + 桌面挂件 | ✅ | ❌ | ❌ |
-| 需要安装驱动 | ❌ | ❌ | ❌ |
-| 依赖 | 仅 PyQt6 | C++ / 需编译 | .NET |
-| 许可证 | MIT | GPL | 微软自有 |
+| 局域网自动发现 + 配对码 | ✅ | ❌ | 部分支持 |
+| 准时下班提醒 + 12 套皮肤 + 桌面挂件 | ✅ | ❌ | ❌ |
+| 久坐 / 喝水健康提醒 | ✅ | ❌ | ❌ |
+| 无需安装驱动 | ✅ | ✅ | ✅ |
+| 运行依赖 | 仅 PyQt6 | C++ 需编译 | .NET |
+| 开源协议 | MIT | GPL | 闭源 |
 
 ---
 
-## 🏗 架构
+## 🏗 架构与项目结构
 
 ```mermaid
 flowchart LR
@@ -247,116 +250,86 @@ flowchart LR
     U[UDP 广播发现<br/>24801] -.-> T2
 ```
 
-- **协议**：长度前缀帧（`4B 长度 + 1B 类型 + 负载`），控制面走 JSON，鼠标走 8 字节二进制帧（绝对坐标，不漂移、不受指针加速影响）。
-- **线程模型**：钩子线程只做「是否吞掉事件」的判断；网络读写各一个线程；事件总线把内部事件搬运到 Qt 主线程。
-- **零依赖**：全部 Win32 调用通过 `ctypes` 完成，包括手工实现的 COM `IDropTarget`。
+📖 详细协议与架构说明见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
 
-📖 详细设计见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
-
----
-
-## 🗂 项目结构
-
-```
+```text
 workOut/
-├── main.py                    # 入口：单实例、组件装配、信号编排
+├── main.py                    # 入口：单实例守护、组件装配、信号编排
 ├── app/
-│   ├── config.py              # 配置中心（嵌套结构 / 自动迁移 / 原子写入 / 订阅）
-│   ├── scheduler.py           # 调度引擎（纯逻辑 + Qt 包装，可快进压测）
-│   ├── health.py              # 健康引擎（水分模型 / 久坐 / 喝水，纯逻辑）
-│   ├── health_service.py      # 健康服务（定时器、离开检测、信号）
-│   ├── weather.py             # 天气服务（wttr.in + 城市编码，离线缓存）
+│   ├── config.py              # 配置中心（嵌套结构 / 自动迁移 / 原子写入）
+│   ├── scheduler.py           # 下班调度引擎
+│   ├── health.py              # 健康与身体水分计算模型
+│   ├── health_service.py      # 健康提醒调度与离开检测
+│   ├── weather.py             # 实时天气服务与离线缓存
 │   ├── autostart.py           # 开机自启（注册表）
-│   ├── single_instance.py     # 单实例守护（命名管道）
+│   ├── single_instance.py     # 命名管道单实例守护
 │   ├── i18n.py                # 中英双语
-│   ├── link/                  # 跨屏协作
-│   │   ├── protocol.py        # 线协议
-│   │   ├── transport.py       # TCP 连接 / 心跳 / 重连 / 事件总线
-│   │   ├── discovery.py       # UDP 广播发现
-│   │   ├── edge.py            # 边缘检测与坐标映射（纯逻辑）
-│   │   ├── hooks.py           # 低级钩子 + 输入后端抽象
-│   │   ├── win_input.py       # SendInput 注入
-│   │   ├── clipboard.py       # 剪贴板（文本 + 文件）
-│   │   ├── files.py           # 文件分片传输
-│   │   ├── drop_target.py     # OLE IDropTarget（ctypes 手工实现）
-│   │   ├── session.py         # 会话状态机
-│   │   └── manager.py         # Qt 门面
-│   └── ui/                    # 界面
-│       ├── theme.py           # 设计系统
-│       ├── icons.py           # 内联 SVG 图标
-│       ├── components.py      # 开关/滑块/卡片/进度环/Toast…
-│       ├── effects.py         # 极光背景 / 星尘粒子 / 星河 / 水墨 / 彩带
-│       ├── popup.py           # 全屏提醒
-│       ├── widget.py          # 桌面挂件
-│       ├── tray.py            # 系统托盘
-│       ├── link_overlay.py    # 边缘传送门 + 模式提示
-│       ├── body_art.py        # 身体水分可视化 / 饮水时间轴 / 趋势线
-│       ├── health_cards.py    # 久坐 / 喝水提醒卡片
+│   ├── resources/
+│   │   ├── pets/              # 默认 8 款 2D 贴纸猫咪立绘
+│   │   ├── skins/             # 11 套插画背景 + 各皮肤换装立绘（玻璃拟态使用动态背景）
+│   │   └── icons/             # 应用图标
+│   ├── link/                  # 跨屏协作（协议 / 传输 / 发现 / 钩子 / 注入 / 文件拖传）
+│   └── ui/                    # 界面层
+│       ├── skins.py           # 12 套皮肤定义、QSS 生成与漫画组件
+│       ├── assets.py          # 插画资源与按状态换图加载器
+│       ├── effects.py         # 全屏背景动效与彩带
+│       ├── popup.py           # 全屏下班提醒
+│       ├── widget.py          # 桌面挂件（完整立绘 + 紧凑胶囊 + 天气联动）
+│       ├── health_cards.py    # 久坐 / 喝水提醒卡片（支持皮肤同步）
 │       ├── settings_window.py # 设置中心
 │       └── pages/             # 8 个设置页
-├── tests/                     # 199 项用例：单测 / UI 冒烟 / 压测 / 平台实测
-├── tools/                     # 截图生成、资源压缩
-└── docs/                      # 官网与文档
+├── tests/                     # 单测 / 皮肤测试 / UI 冒烟 / 压测 / 平台实测
+├── tools/                     # 离屏截图生成与资源压缩脚本
+└── docs/                      # 官网与文档资源
 ```
 
 ---
 
-## 🧪 开发
+## 🧪 开发与测试
 
 ```bash
 pip install -r requirements-dev.txt
 
-pytest                      # 全部用例（含压测）
-pytest -m "not slow"        # 跳过压测
-pytest tests/test_stress.py -s   # 只跑压测，输出基准数据
+pytest                            # 全部用例（含压测）
+pytest -m "not slow"              # 跳过压测
+pytest tests/test_skins.py -q     # 仅运行皮肤与渲染测试
+pytest tests/test_stress.py -s    # 性能基准压测
 
-python tools/screenshots.py       # 重新生成 docs/assets 截图
+python tools/screenshots.py       # 重新离屏生成 docs/assets 截图
 python tools/optimize_assets.py   # 压缩挂件插画
-ruff check .                      # 代码风格
+ruff check .                      # 代码风格检查
 ```
-
-CI 会在 Windows 上跑完整测试套件（含真实的 SendInput / 低级钩子 / OLE 拖放 / 剪贴板用例）。
 
 ---
 
-## ❓ FAQ
+## ❓ 常见问题
 
-**Q：被控端按 Esc 会怎样？** 会立即夺回控制权（安全阀），主控端光标回到边缘。
-
-**Q：为什么我的鼠标「过不去」？** ① 确认两台电脑在同一局域网且已连接；② 在「屏幕布局」里确认方向；③ 「边缘触发延时」调小可更灵敏。
-
-**Q：拖文件没反应？** 传送门只在拖拽顶到边缘时出现；若 0.7 秒内没有检测到 OLE 拖拽会自动收起。也可用「复制文件（Ctrl+C）→ 另一台电脑粘贴」的方式。
-
-**Q：会不会有数据上传？** 不会。所有数据只在你自己的局域网内点对点传输，代码里没有任何遥测。
-
-**Q：支持 macOS / Linux 吗？** 目前界面与输入注入都是 Windows 专用（Win32 API）。协议层是跨平台的，欢迎 PR。
+- **被控端按 `Esc` 会怎样？** 会立即夺回控制权（安全阀），主控端光标回到屏幕边缘。
+- **鼠标跨不过去怎么办？** 确认两台电脑在同一局域网并已连接，在「屏幕布局」中核对方向，可适当调小「边缘触发延时」。
+- **拖文件到边缘没反应？** 传送门仅在拖拽文件顶到边缘时触发；也可以「一端 `Ctrl+C` 复制文件 → 另一端粘贴」。
+- **会上传任何隐私数据吗？** 不会。跨屏与健康数据均留在本地或局域网内点对点传输，零遥测。
 
 ---
 
 ## 🗺 路线图
 
-- [x] 跨屏鼠标 / 键盘 / 剪贴板
-- [x] 拖文件到屏幕边缘跨设备传输
-- [x] 局域网发现 + 配对码
-- [x] 9 套主题 + 8 套挂件装扮
+- [x] 跨屏鼠标 / 键盘 / 剪贴板同步
+- [x] 拖文件到屏幕边缘跨设备传输 + 局域网发现与配对码
+- [x] 12 套主题皮肤 + 2D 贴纸猫咪 + 全皮肤独立天气换装
 - [x] 久坐提醒 / 喝水提醒 / 身体水分评估
 - [ ] 多设备（3 台以上）网格布局
 - [ ] TLS 加密传输
 - [ ] macOS / Linux 客户端
-- [ ] 主题市场（社区主题包）
+- [ ] 社区自定义皮肤包导入
 
 ---
 
-## 🤝 贡献
+## 🤝 贡献与许可
 
-欢迎任何形式的贡献！请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [行为准则](CODE_OF_CONDUCT.md)。
+欢迎提交 Issue 与 Pull Request，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与[行为准则](CODE_OF_CONDUCT.md)。
 
-如果 WorkOut 帮到了你，**点一个 Star ⭐** 就是最大的支持 —— 这能让更多人发现它。
+如果 WorkOut 帮到了你，欢迎点一个 **Star ⭐** —— 这是对项目最大的支持。
 
-## 📄 许可证
-
-[MIT](LICENSE) © workOut contributors
-
-## 🙏 致谢
-
-灵感来自 [Input Leap](https://github.com/input-leap/input-leap)、[Barrier](https://github.com/debauchee/barrier)、[Mouse without Borders](https://www.microsoft.com/en-us/garage/profiles/mousewithoutborders/) 等优秀项目。图标为项目内原创矢量，猫咪插画为项目内美术资源。
+本项目基于 [MIT](LICENSE) 协议开源。跨屏交互灵感来自
+[Input Leap](https://github.com/input-leap/input-leap)、[Barrier](https://github.com/debauchee/barrier)
+与 [Mouse without Borders](https://www.microsoft.com/en-us/garage/profiles/mousewithoutborders/)。
