@@ -26,7 +26,7 @@ WorkOut is a **Windows desktop app** that combines three things you use every da
 1. **Leave on time** — a full-screen reminder at off-work time plus a desktop countdown widget with 8 cat outfits that change with the time of day and the weather.
 2. **Cross-screen link** — control two computers with one mouse and keyboard, and **drag a file to the screen edge to transfer it to the other machine**.
 3. **Health** — sedentary and hydration reminders plus a **body-water (dehydration) estimate** based on weight, activity, temperature and intake.
-4. **4 skins** — Glass / Comic / Manga / Pop, restyling the whole app in one click.
+4. **12 skins** — Glass / Comic / Manga / Pop / Pixel / Reimu / Marisa / Reimu & Marisa / Remilia / Sakuya / Late-night Café / Summer Fields, restyling the whole app in one click.
 
 > Zero extra dependencies: everything beyond PyQt6 is plain `ctypes` against the Win32 API (SendInput, low-level hooks, OLE drag & drop). No drivers, no runtimes.
 
@@ -83,17 +83,37 @@ WorkOut is a **Windows desktop app** that combines three things you use every da
 | Skin | Style |
 | --- | --- |
 | **Glass** (default) | Dark frosted glass, soft shadows, gradient accents |
-| **Comic** | Thick black outlines, hard shadows, Ben-Day dots, speed lines, burst, speech bubble, press-down buttons |
-| **Manga** | Pure black & white, screentone, speed lines, panel feel |
-| **Pop** | Candy colours, big polka dots, thick outlines |
+| **Comic** | Yellow-blue pop art, thick ink outlines, hard shadows, Ben-Day dots, speed lines, speech bubbles, press-down buttons |
+| **Manga** | Pure black & white, screentone paper, speed lines, panel feel |
+| **Pop** | Candy colours, big polka dots, purple ink outlines |
+| **Pixel** | 16-bit sunset skyline, sharp zero-radius RPG dialog boxes |
+| **Reimu** | Hakurei shrine veranda, warm washi cards with scarlet accents |
+| **Marisa** | Moonlit broom flight, star-gold dark cards |
+| **Reimu & Marisa** | Twin tea break at dusk, misty warm-white cards |
+| **Remilia** | Scarlet Devil Mansion full moon, velvet crimson cards |
+| **Sakuya** | Mansion afternoon with pocket watch, silver-navy cards |
+| **Late-night Café** | Rainy window, warm lamp, sleeping café cat, caramel dark cards |
+| **Summer Fields** | Healing summer hillside bus stop, fresh sage-green cards |
 
-A skin restyles the **full-screen reminder, the desktop widget (custom illustrated comic cat), the settings window and the reminder cards** at once.
+A skin restyles the **full-screen reminder, the desktop widget, the settings window and the reminder cards** at once.
+Widgets also change outfits with the weather — sunny / rain / cold / hot for every skin, plus 8 time-and-weather costumes for the default cat.
 
 <div align="center">
+<img src="docs/assets/skins-overview.png" width="900" alt="12 skins overview">
+<br><br>
 <img src="docs/assets/popup-comic.png" width="820" alt="Comic skin">
 <br>
 <img src="docs/assets/popup-manga.png" width="410" alt="Manga skin">
 <img src="docs/assets/popup-pop.png" width="410" alt="Pop skin">
+<br>
+<img src="docs/assets/popup-reimu.png" width="410" alt="Reimu skin">
+<img src="docs/assets/popup-marisa.png" width="410" alt="Marisa skin">
+<br>
+<img src="docs/assets/popup-remilia.png" width="410" alt="Remilia skin">
+<img src="docs/assets/popup-sakuya.png" width="410" alt="Sakuya skin">
+<br>
+<img src="docs/assets/popup-lofi.png" width="410" alt="Late-night Café skin">
+<img src="docs/assets/popup-ghibli.png" width="410" alt="Summer Fields skin">
 </div>
 
 ### 🧩 Extras

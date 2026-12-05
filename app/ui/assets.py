@@ -21,7 +21,7 @@ from PyQt6.QtGui import (
 )
 
 PET_THEMES = ("morning", "noon", "afternoon", "evening", "night", "rain", "cold", "hot")
-SKIN_ART_KEYS = ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari")
+SKIN_ART_KEYS = ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli")
 
 _CACHE: Dict[str, QPixmap] = {}
 
@@ -71,18 +71,32 @@ def skin_bg_pixmap(skin_key: str) -> QPixmap:
     return QPixmap()
 
 
-def skin_pet_pixmap(skin_key: str) -> QPixmap:
-    """按皮肤名读取漫画风透明猫咪挂件插画（带缓存）。"""
+def skin_pet_pixmap(skin_key: str, theme: str = "") -> QPixmap:
+    """按皮肤名与时间/天气状态读取透明挂件插画（优先加载 ``pet_<skin>_<theme>.png``，否则回退基础图）。"""
     if skin_key not in SKIN_ART_KEYS:
         return QPixmap()
-    cache_key = f"skin_pet:{skin_key}"
+    theme_key = theme if theme in PET_THEMES else ""
+    cache_key = f"skin_pet:{skin_key}:{theme_key}" if theme_key else f"skin_pet:{skin_key}"
     if cache_key in _CACHE:
         return _CACHE[cache_key]
-    path = resource_path("skins", f"pet_{skin_key}.png")
-    pixmap = QPixmap(path) if os.path.exists(path) else QPixmap()
-    if not pixmap.isNull():
-        _CACHE[cache_key] = pixmap
-    return pixmap
+    candidates = []
+    if theme_key:
+        candidates.append(resource_path("skins", f"pet_{skin_key}_{theme_key}.png"))
+    candidates.append(resource_path("skins", f"pet_{skin_key}.png"))
+    for path in candidates:
+        if os.path.exists(path):
+            pixmap = QPixmap(path)
+            if not pixmap.isNull():
+                _CACHE[cache_key] = pixmap
+                return pixmap
+    return QPixmap()
+
+
+def has_skin_pet_variant(skin_key: str, theme: str) -> bool:
+    """判断该皮肤是否存在独立绘制的时间/天气状态立绘。"""
+    if skin_key not in SKIN_ART_KEYS or theme not in PET_THEMES:
+        return False
+    return os.path.exists(resource_path("skins", f"pet_{skin_key}_{theme}.png"))
 
 
 def clear_cache() -> None:

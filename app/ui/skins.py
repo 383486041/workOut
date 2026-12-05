@@ -166,7 +166,52 @@ REIMARI = Skin(
     bubble_bg="transparent", bubble_text="#2F293A",
 )
 
-SKINS: Dict[str, Skin] = {s.key: s for s in (GLASS, COMIC, MANGA, POP, PIXEL, REIMU, MARISA, REIMARI)}
+
+REMILIA = Skin(
+    key="remilia", name_zh="蕾米莉亚", name_en="Remilia",
+    bg="#19131C", surface="#221926", surface_2="#2C2031", surface_3="#37293D",
+    text="#F2EAF2", text_dim="#B7A3B8", text_faint="#857188",
+    accent="#C84B61", accent_2="#D8B68A", border="rgba(200, 75, 97, 0.28)",
+    border_width=1, radius=18, hard_shadow=False, shadow_offset=(0, 18),
+    background="remilia", halftone=False, speed_lines=False, bubble=False,
+    outline_text=False, card_bg="rgba(26, 19, 30, 0.86)", on_accent="#FFFFFF", dot_color="#C84B61",
+    bubble_bg="transparent", bubble_text="#F2EAF2",
+)
+
+SAKUYA = Skin(
+    key="sakuya", name_zh="十六夜咲夜", name_en="Sakuya",
+    bg="#EEF2F6", surface="#F9FBFD", surface_2="#E2E8F0", surface_3="#D4DDE8",
+    text="#232F42", text_dim="#55657D", text_faint="#8595AC",
+    accent="#3B5482", accent_2="#7C96B8", border="#CBD5E1",
+    border_width=1, radius=16, hard_shadow=False, shadow_offset=(0, 18),
+    background="sakuya", halftone=False, speed_lines=False, bubble=False,
+    outline_text=False, card_bg="rgba(249, 251, 253, 0.90)", on_accent="#FFFFFF", dot_color="#3B5482",
+    bubble_bg="transparent", bubble_text="#232F42",
+)
+
+LOFI = Skin(
+    key="lofi", name_zh="深夜咖啡馆", name_en="Lo-Fi Café",
+    bg="#1A1614", surface="#231D1A", surface_2="#2E2622", surface_3="#3A302B",
+    text="#F3EAE0", text_dim="#BCA997", text_faint="#8B7968",
+    accent="#D49556", accent_2="#A47551", border="rgba(212, 149, 86, 0.25)",
+    border_width=1, radius=18, hard_shadow=False, shadow_offset=(0, 18),
+    background="lofi", halftone=False, speed_lines=False, bubble=False,
+    outline_text=False, card_bg="rgba(28, 23, 20, 0.86)", on_accent="#1A1614", dot_color="#D49556",
+    bubble_bg="transparent", bubble_text="#F3EAE0",
+)
+
+GHIBLI = Skin(
+    key="ghibli", name_zh="夏日云野", name_en="Summer Meadow",
+    bg="#F1F6F3", surface="#F9FCFA", surface_2="#E4EFE8", surface_3="#D4E5DB",
+    text="#25382E", text_dim="#556E60", text_faint="#849B8E",
+    accent="#3B8768", accent_2="#7BB395", border="#CDE0D5",
+    border_width=1, radius=18, hard_shadow=False, shadow_offset=(0, 18),
+    background="ghibli", halftone=False, speed_lines=False, bubble=False,
+    outline_text=False, card_bg="rgba(249, 252, 250, 0.88)", on_accent="#FFFFFF", dot_color="#3B8768",
+    bubble_bg="transparent", bubble_text="#25382E",
+)
+
+SKINS: Dict[str, Skin] = {s.key: s for s in (GLASS, COMIC, MANGA, POP, PIXEL, REIMU, MARISA, REIMARI, REMILIA, SAKUYA, LOFI, GHIBLI)}
 DEFAULT_SKIN = "glass"
 
 _MODE_TO_SKIN = {
@@ -177,6 +222,10 @@ _MODE_TO_SKIN = {
     "reimu": "reimu",
     "marisa": "marisa",
     "reimari": "reimari",
+    "remilia": "remilia",
+    "sakuya": "sakuya",
+    "lofi": "lofi",
+    "ghibli": "ghibli",
 }
 
 

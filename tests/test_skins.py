@@ -12,13 +12,17 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from app.ui.skins import (  # noqa: E402
     COMIC,
+    GHIBLI,
     GLASS,
+    LOFI,
     MANGA,
     MARISA,
     PIXEL,
     POP,
     REIMARI,
     REIMU,
+    REMILIA,
+    SAKUYA,
     SKINS,
     ComicButton,
     SpeechBubble,
@@ -65,7 +69,11 @@ def ctx(tmp_path, qapp):
 
 
 def test_skin_registry():
-    assert set(SKINS) == {"glass", "comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"}
+    assert set(SKINS) == {"glass", "comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"}
+    assert skin("remilia") is REMILIA
+    assert skin("sakuya") is SAKUYA
+    assert skin("lofi") is LOFI
+    assert skin("ghibli") is GHIBLI
     assert skin("reimu") is REIMU
     assert skin("marisa") is MARISA
     assert skin("reimari") is REIMARI
@@ -155,7 +163,7 @@ def test_widget_with_every_skin(ctx):
             assert not widget.grab().isNull()
         # 紧凑模式
         ctx["config"].set("widget.compact", True, notify=False)
-        for key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"):
+        for key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
             ctx["config"].set("appearance.skin", key, notify=False)
             widget.apply_config()
             widget.refresh()

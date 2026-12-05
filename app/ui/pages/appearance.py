@@ -351,7 +351,7 @@ class AppearancePage(BasePage):
         self.add(card)
 
     def _build_skins(self) -> None:
-        """皮肤画廊（玻璃拟态 / 美漫 / 日漫 / 波普）。"""
+        """皮肤画廊（玻璃拟态 / 美漫 / 日漫 / 波普 / 像素 / 角色与场景皮肤）。"""
         from app.ui.skins import SKINS
 
         card = Card("皮肤", "一键切换整套视觉风格：描边、圆角、投影、背景与装饰", "sparkles")

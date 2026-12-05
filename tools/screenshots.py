@@ -159,7 +159,7 @@ def main(out_dir: str) -> int:
     save(window, "settings-widget-themes.png")
 
     # 漫画皮肤下的设置中心
-    for skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"):
+    for skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
         config.set("appearance.skin", skin_key, notify=False)
         window.apply_changes()
         window.switch_page("appearance")
@@ -186,7 +186,7 @@ def main(out_dir: str) -> int:
         save(popup, f"popup-{theme}.png")
         popup.close_with_animation()
         pump(app, 10)
-    for skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"):
+    for skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
         config.set("appearance.skin", skin_key, notify=False)
         popup.apply_config()
         popup.trigger()
@@ -203,7 +203,7 @@ def main(out_dir: str) -> int:
     # ---- 桌面挂件 ---------------------------------------------------------- #
     print("widget…")
     widget = DesktopWidget(config, scheduler, weather)
-    for skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"):
+    for skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
         config.set("appearance.skin", skin_key, notify=False)
         widget.apply_config()
         widget.refresh()

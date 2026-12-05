@@ -99,7 +99,7 @@ class AnimatedBackground(QWidget):
     def set_mode(self, mode: str) -> None:
         self._mode = mode if mode in (
             "aurora", "particles", "stars", "ink", "minimal",
-            "speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari",
+            "speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli",
         ) else "aurora"
         self._rebuild()
         self.update()
@@ -109,9 +109,9 @@ class AnimatedBackground(QWidget):
         self._skin_key = skin_key
         self._skin_accent = accent
         self._skin_dot = dot_color
-        if skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari"):
-            self._mode = {"comic": "speedlines", "manga": "screentone", "pop": "pop", "pixel": "pixel", "reimu": "reimu", "marisa": "marisa", "reimari": "reimari"}[skin_key]
-        elif self._mode in ("speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari"):
+        if skin_key in ("comic", "manga", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
+            self._mode = {"comic": "speedlines", "manga": "screentone", "pop": "pop", "pixel": "pixel", "reimu": "reimu", "marisa": "marisa", "reimari": "reimari", "remilia": "remilia", "sakuya": "sakuya", "lofi": "lofi", "ghibli": "ghibli"}[skin_key]
+        elif self._mode in ("speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
             self._mode = "aurora"
         self.update()
 
@@ -242,7 +242,7 @@ class AnimatedBackground(QWidget):
             self._paint_stars(painter, w, h)
         elif self._mode == "ink":
             self._paint_ink(painter, w, h)
-        elif self._mode in ("speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari"):
+        elif self._mode in ("speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
             from app.ui.skins import paint_comic_background
 
             paint_comic_background(
@@ -252,7 +252,7 @@ class AnimatedBackground(QWidget):
                 self._time,
             )
 
-        if self._mode not in ("speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari"):
+        if self._mode not in ("speedlines", "screentone", "pop", "pixel", "reimu", "marisa", "reimari", "remilia", "sakuya", "lofi", "ghibli"):
             self._paint_vignette(painter, w, h)
         painter.end()
 

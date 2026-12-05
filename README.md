@@ -26,7 +26,7 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 1. **准时下班** —— 到点全屏提醒，桌面挂件实时倒计时，8 套猫咪装扮随时间和天气自动切换。
 2. **跨屏协作** —— 一套鼠标键盘控制两台电脑；**把文件拖到屏幕边缘，松手就传到另一台电脑**。
 3. **健康** —— 久坐提醒、喝水提醒，以及基于体重/活动量/气温/摄入量的**身体水分（脱水）评估**。
-4. **8 套皮肤** —— 玻璃拟态 / 美漫风 / 黑白日漫 / 波普糖果 / 像素风 / 博丽灵梦 / 雾雨魔理沙 / 灵梦&魔理沙，一键切换整套视觉。
+4. **12 套皮肤** —— 玻璃拟态 / 美漫 / 日漫 / 波普 / 像素 / 灵梦 / 魔理沙 / 灵梦&魔理沙 / 蕾米莉亚 / 十六夜咲夜 / 深夜咖啡馆 / 夏日云野，一键切换整套视觉。
 
 > 零额外依赖：除 PyQt6 外全部基于 `ctypes` 直接调用 Win32 API（SendInput / 低级钩子 / OLE 拖放），不装驱动、不装运行库。
 
@@ -112,10 +112,17 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 | **博丽灵梦** | 博丽神社廊下品茶灵梦插画、和纸暖白柔影卡片与绯红点缀、Q 版灵梦挂件 |
 | **雾雨魔理沙** | 静谧月夜扫帚魔理沙插画、护眼暗色星金卡片、Q 版魔理沙挂件 |
 | **灵梦&魔理沙** | 傍晚神社廊下灵梦&魔理沙双人茶歇插画、柔雾暖白卡片、Q 版双人挂件 |
+| **蕾米莉亚** | 红魔馆满月阳台品茶插画、暗绒绯红护眼卡片、Q 版蕾米挂件 |
+| **十六夜咲夜** | 红魔馆午后怀表女仆插画、银灰藏蓝卡片、Q 版咲夜挂件 |
+| **深夜咖啡馆** | 雨夜暖灯咖啡与眠猫插画、焦糖深咖护眼暗色卡片、咖啡师猫挂件 |
+| **夏日云野** | 治愈系夏日草坡公交站插画、清新鼠尾草绿卡片、草帽猫挂件 |
 
-皮肤会同时作用于**全屏提醒、桌面挂件（定制透明漫画猫插画）、设置中心与健康提醒卡片**。
+皮肤会同时作用于**全屏提醒、桌面挂件、设置中心与健康提醒卡片**；挂件还会随天气与时段自动换装
+（晴天 / 雨天 / 寒冷 / 酷暑四套立绘，默认猫咪共 8 种装扮）。
 
 <div align="center">
+<img src="docs/assets/skins-overview.png" width="900" alt="12 套皮肤总览">
+<br><br>
 <img src="docs/assets/popup-comic.png" width="820" alt="美漫风">
 <br>
 <img src="docs/assets/popup-manga.png" width="410" alt="黑白日漫">
@@ -128,6 +135,12 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 <br>
 <img src="docs/assets/popup-reimari.png" width="820" alt="灵梦&魔理沙">
 <br>
+<img src="docs/assets/popup-remilia.png" width="410" alt="蕾米莉亚">
+<img src="docs/assets/popup-sakuya.png" width="410" alt="十六夜咲夜">
+<br>
+<img src="docs/assets/popup-lofi.png" width="410" alt="深夜咖啡馆">
+<img src="docs/assets/popup-ghibli.png" width="410" alt="夏日云野">
+<br><br>
 <img src="docs/assets/widget-comic.png" width="200" alt="漫画猫挂件">
 <img src="docs/assets/widget-manga.png" width="200" alt="日漫猫挂件">
 <img src="docs/assets/widget-pop.png" width="200" alt="波普猫挂件">
@@ -136,6 +149,11 @@ WorkOut 是一款 **Windows 桌面小工具**，把每天都会用到的三件�
 <img src="docs/assets/widget-reimu.png" width="200" alt="灵梦挂件">
 <img src="docs/assets/widget-marisa.png" width="200" alt="魔理沙挂件">
 <img src="docs/assets/widget-reimari.png" width="200" alt="灵梦魔理沙挂件">
+<br>
+<img src="docs/assets/widget-remilia.png" width="200" alt="蕾米莉亚挂件">
+<img src="docs/assets/widget-sakuya.png" width="200" alt="咲夜挂件">
+<img src="docs/assets/widget-lofi.png" width="200" alt="咖啡馆猫挂件">
+<img src="docs/assets/widget-ghibli.png" width="200" alt="草帽猫挂件">
 </div>
 
 ### 🧩 还有这些

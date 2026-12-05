@@ -38,6 +38,7 @@ logs/
 .tmp/
 out/
 bench_out/
+__nonexistent__/
 
 # 编辑器 / 系统
 .vscode/
