@@ -87,7 +87,7 @@ WorkOut is a **Windows desktop app** that combines three things you use every da
 | **Manga** | Pure black & white, screentone, speed lines, panel feel |
 | **Pop** | Candy colours, big polka dots, thick outlines |
 
-A skin restyles the **full-screen reminder, the desktop widget (vector cartoon cat), the settings window and the reminder cards** at once.
+A skin restyles the **full-screen reminder, the desktop widget (custom illustrated comic cat), the settings window and the reminder cards** at once.
 
 <div align="center">
 <img src="docs/assets/popup-comic.png" width="820" alt="Comic skin">

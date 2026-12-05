@@ -198,12 +198,12 @@ class SettingsWindow(QWidget):
         brand.addWidget(logo)
         brand_text = QVBoxLayout()
         brand_text.setSpacing(0)
-        name_label = QLabel(tr("app_name"), self.sidebar)
-        name_label.setStyleSheet(f"color: {TEXT}; font-size: 17px; font-weight: 700;")
-        tagline = QLabel(tr("app_tagline"), self.sidebar)
-        tagline.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 11px;")
-        brand_text.addWidget(name_label)
-        brand_text.addWidget(tagline)
+        self.brand_title = QLabel(tr("app_name"), self.sidebar)
+        self.brand_title.setStyleSheet(f"color: {TEXT}; font-size: 17px; font-weight: 700;")
+        self.brand_tagline = QLabel(tr("app_tagline"), self.sidebar)
+        self.brand_tagline.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 11px;")
+        brand_text.addWidget(self.brand_title)
+        brand_text.addWidget(self.brand_tagline)
         brand.addLayout(brand_text, 1)
         sidebar_layout.addLayout(brand)
         sidebar_layout.addSpacing(14)
@@ -344,6 +344,10 @@ class SettingsWindow(QWidget):
         self.status_title.setStyleSheet(f"color: {skin_obj.text}; font-size: 12px; font-weight: 700;")
         self.status_detail.setStyleSheet(f"color: {skin_obj.text_faint}; font-size: 11px;")
         self.page_title.setStyleSheet(f"color: {skin_obj.text}; font-size: 26px; font-weight: 800;")
+        if hasattr(self, "brand_title"):
+            self.brand_title.setStyleSheet(f"color: {skin_obj.text}; font-size: 17px; font-weight: 800;")
+        if hasattr(self, "brand_tagline"):
+            self.brand_tagline.setStyleSheet(f"color: {skin_obj.text_faint}; font-size: 11px;")
         self.page_subtitle.setStyleSheet(f"color: {skin_obj.text_dim}; font-size: 12px;")
         for btn in self.nav_buttons.values():
             btn.setStyleSheet(f"""

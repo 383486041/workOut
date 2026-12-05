@@ -70,25 +70,51 @@ class SkinCard(QPushButton):
         painter.setPen(QPen(QColor(s.border), max(1, s.border_width)))
         painter.drawRoundedRect(rect, 12, 12)
 
-        # 迷你面板
-        panel = QRectF(16, 16, 74, 44)
+        # 迷你插画/面板缩略图
+        panel = QRectF(12, 16, 78, 56)
         if s.hard_shadow:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(s.border))
-            painter.drawRoundedRect(panel.translated(4, 4), 6, 6)
-        painter.setBrush(QColor(s.surface))
-        painter.setPen(QPen(QColor(s.border), max(1, s.border_width)))
-        painter.drawRoundedRect(panel, 6, 6)
-        # 面板里的色条
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(s.accent))
-        painter.drawRoundedRect(QRectF(panel.left() + 8, panel.top() + 8, 30, 8), 3, 3)
-        painter.setBrush(QColor(s.accent_2))
-        painter.drawRoundedRect(QRectF(panel.left() + 8, panel.top() + 22, 46, 8), 3, 3)
-        if s.halftone:
-            from app.ui.skins import draw_halftone
+            painter.drawRoundedRect(panel.translated(4, 4), 8, 8)
+        from PyQt6.QtGui import QPainterPath
 
-            draw_halftone(painter, panel, s.dot_color, spacing=7, max_radius=2.0, angle=0.4, alpha=60)
+        from app.ui.assets import skin_bg_pixmap
+
+        bg_pix = skin_bg_pixmap(s.key)
+        painter.save()
+        clip = QPainterPath()
+        clip.addRoundedRect(panel, 8, 8)
+        painter.setClipPath(clip)
+        if not bg_pix.isNull():
+            scaled = bg_pix.scaled(
+                int(panel.width()), int(panel.height()),
+                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            sx = max(0, (scaled.width() - int(panel.width())) // 2)
+            sy = max(0, (scaled.height() - int(panel.height())) // 2)
+            painter.drawPixmap(int(panel.left()), int(panel.top()), scaled, sx, sy,
+                               int(panel.width()), int(panel.height()))
+            # 中心迷你卡片示意
+            mini = QRectF(panel.center().x() - 18, panel.center().y() - 12, 36, 24)
+            painter.setPen(QPen(QColor(s.border), 1.5))
+            painter.setBrush(QColor(s.surface))
+            painter.drawRoundedRect(mini, 3, 3)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(s.accent))
+            painter.drawRoundedRect(QRectF(mini.left() + 5, mini.bottom() - 8, 26, 4), 2, 2)
+        else:
+            painter.setBrush(QColor(s.surface))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRect(panel)
+            painter.setBrush(QColor(s.accent))
+            painter.drawRoundedRect(QRectF(panel.left() + 10, panel.top() + 12, 32, 9), 3, 3)
+            painter.setBrush(QColor(s.accent_2))
+            painter.drawRoundedRect(QRectF(panel.left() + 10, panel.top() + 28, 48, 9), 3, 3)
+        painter.restore()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(s.border), max(1, min(3, s.border_width))))
+        painter.drawRoundedRect(panel, 8, 8)
 
         # 名称
         font = QFont("Microsoft YaHei UI", 10, QFont.Weight.Bold)
@@ -273,8 +299,8 @@ class PopupPreview(QWidget):
         self.title.setFont(title_font)
         if comic:
             self.title.setStyleSheet(
-                f"color: {skin_obj.text}; background: {skin_obj.accent_2};"
-                f" border: 3px solid {skin_obj.border}; border-radius: 10px; padding: 4px 10px;"
+                f"color: {skin_obj.bubble_text}; background: {skin_obj.bubble_bg};"
+                f" border: 2px solid {skin_obj.border}; border-radius: 8px; padding: 4px 10px;"
             )
         else:
             self.title.setStyleSheet(
@@ -286,9 +312,8 @@ class PopupPreview(QWidget):
         sub_color = skin_obj.text_dim if comic else str(appearance.get("subtitle_color", "#CBD5E1"))
         self.subtitle.setStyleSheet(f"color: {sub_color}; background: transparent;")
         self.clock.setStyleSheet(
-            (f"color: {skin_obj.text}; font-size: 26px; font-weight: 800;"
-             f" background: {skin_obj.accent_2}; border: 3px solid {skin_obj.border};"
-             f" border-radius: 8px; padding: 0 10px;")
+            (f"color: {skin_obj.text}; font-size: 26px; font-weight: 900;"
+             f" background: transparent; border: none;")
             if comic else
             "color: #FFFFFF; font-size: 26px; font-weight: 700; background: transparent; border: none;"
         )

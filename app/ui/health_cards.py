@@ -140,6 +140,32 @@ class HealthCard(QFrame):
         self.body.setSpacing(22)
         self.card.setMinimumWidth(640)
 
+
+    def apply_skin(self, skin_key: Optional[str] = None) -> None:
+        """使健康提醒卡片同步当前皮肤风格。"""
+        from app.ui.skins import hard_shadow_effect
+        from app.ui.skins import skin as get_skin
+
+        s = get_skin(skin_key)
+        if s.key != "glass":
+            self.card.setStyleSheet(
+                f"QFrame#HealthCard {{ background: {s.card_bg};"
+                f" border: {s.border_width}px solid {s.border}; border-radius: {s.radius}px; }}"
+                f"QFrame#HealthCard QLabel {{ background: transparent; border: none; color: {s.text}; }}"
+            )
+            self.setGraphicsEffect(hard_shadow_effect(self, s.shadow_offset, s.border))
+        else:
+            self.card.setStyleSheet(
+                f"QFrame#HealthCard {{ background: rgba(13, 20, 38, 0.94);"
+                f" border: 1px solid {BORDER_STRONG}; border-radius: 22px; }}"
+                f"QFrame#HealthCard QLabel {{ background: transparent; border: none; }}"
+            )
+            shadow = QGraphicsDropShadowEffect(self)
+            shadow.setBlurRadius(60)
+            shadow.setColor(QColor(0, 0, 0, 180))
+            shadow.setOffset(0, 18)
+            self.setGraphicsEffect(shadow)
+
     # ---- 展示 ------------------------------------------------------------ #
     def show_card(self) -> None:
         screen = QApplication.primaryScreen()

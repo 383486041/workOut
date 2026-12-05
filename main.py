@@ -82,6 +82,8 @@ class WorkOutApp:
         self.overlay = LinkOverlayController(self.link, self.config, self.toasts)
         self.sit_card = SitCard()
         self.water_card = WaterCard()
+        self.sit_card.apply_skin(self.config.get("appearance.skin"))
+        self.water_card.apply_skin(self.config.get("appearance.skin"))
 
         self._bind()
         self.single.listen(self._show_settings)
@@ -190,7 +192,10 @@ class WorkOutApp:
         if key.startswith("appearance.skin") or key == "*":
             from app.ui.skins import skin as get_skin
 
-            self.app.setStyleSheet(build_qss(get_skin(self.config.get("appearance.skin"))))
+            skin_key = self.config.get("appearance.skin")
+            self.app.setStyleSheet(build_qss(get_skin(skin_key)))
+            self.sit_card.apply_skin(skin_key)
+            self.water_card.apply_skin(skin_key)
         if key.startswith("system.language") or key == "*":
             set_language(str(self.config.get("system.language") or "zh_CN"))
         if key.startswith("link.") or key == "*":

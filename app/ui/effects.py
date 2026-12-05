@@ -252,7 +252,8 @@ class AnimatedBackground(QWidget):
                 self._time,
             )
 
-        self._paint_vignette(painter, w, h)
+        if self._mode not in ("speedlines", "screentone", "pop"):
+            self._paint_vignette(painter, w, h)
         painter.end()
 
     def _paint_aurora(self, painter: QPainter, w: int, h: int) -> None:

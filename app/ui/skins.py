@@ -1,14 +1,11 @@
 # -*- coding: utf-8 -*-
-"""皮肤系统 + 漫画风绘制原语。
+"""皮肤系统 + 漫画风绘制原语（全新重写版）。
 
-皮肤（Skin）把「配色 / 描边 / 圆角 / 投影 / 背景 / 装饰」打包成一个可切换的主题包：
-* ``glass`` —— 默认的深色玻璃拟态；
-* ``comic``  —— 美漫风：粗黑描边、硬投影、网点、集中线、对话气泡；
-* ``manga``  —— 黑白日漫：纯黑白、网点纸、集中线、速度感；
-* ``pop``    —— 波普糖果：高饱和糖果色、粗描边、波点。
-
-同时提供漫画风绘制原语：网点（halftone）、集中线（speed lines）、爆炸框（burst）、
-描边文字（outlined text）、对话气泡（SpeechBubble）、漫画按钮（ComicButton）。
+皮肤（Skin）将「配色 / 描边 / 圆角 / 硬投影 / 插画背景 / 漫画组件」统一为一个可切换的主题包：
+* ``glass`` —— 默认深色玻璃拟态；
+* ``comic`` —— 美漫风：黄蓝撞色波普插画、粗黑墨线、硬投影、对话气泡、按压下沉按钮；
+* ``manga`` —— 黑白日漫：纯黑白网点分镜、G 笔集中线、高对比日漫质感；
+* ``pop``   —— 波普糖果：高饱和原宿糖果插画、深紫墨线、大圆角波普贴纸感。
 """
 from __future__ import annotations
 
@@ -30,6 +27,7 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtWidgets import QLabel, QPushButton, QWidget
 
+from app.ui.assets import skin_bg_pixmap
 from app.ui.safe import safe_paint
 
 
@@ -66,6 +64,8 @@ class Skin:
     card_bg: str = "rgba(13, 20, 38, 0.72)"
     on_accent: str = "#FFFFFF"
     dot_color: str = "#000000"
+    bubble_bg: str = "#FFE042"
+    bubble_text: str = "#111111"
 
     @property
     def name(self) -> str:
@@ -89,36 +89,45 @@ GLASS = Skin(
 
 COMIC = Skin(
     key="comic", name_zh="美漫风", name_en="Comic",
-    bg="#FFF8E1", surface="#FFFFFF", surface_2="#FFF3C4", surface_3="#FFE08A",
-    text="#111111", text_dim="#444444", text_faint="#777777",
-    accent="#FF3B30", accent_2="#FFD60A", border="#111111",
-    border_width=4, radius=10, hard_shadow=True, shadow_offset=(8, 8),
+    bg="#FFFBEB", surface="#FFFFFF", surface_2="#FEF3C7", surface_3="#FDE68A",
+    text="#141414", text_dim="#4B5563", text_faint="#6B7280",
+    accent="#EF3340", accent_2="#FFE042", border="#141414",
+    border_width=4, radius=12, hard_shadow=True, shadow_offset=(8, 8),
     background="speedlines", halftone=True, speed_lines=True, bubble=True,
-    outline_text=True, card_bg="#FFFFFF", on_accent="#FFFFFF", dot_color="#111111",
+    outline_text=True, card_bg="#FFFDF5", on_accent="#FFFFFF", dot_color="#141414",
+    bubble_bg="#FFE042", bubble_text="#141414",
 )
 
 MANGA = Skin(
     key="manga", name_zh="黑白日漫", name_en="Manga",
-    bg="#FFFFFF", surface="#FFFFFF", surface_2="#F4F4F4", surface_3="#E2E2E2",
-    text="#000000", text_dim="#333333", text_faint="#666666",
-    accent="#000000", accent_2="#FFFFFF", border="#000000",
-    border_width=4, radius=3, hard_shadow=True, shadow_offset=(6, 6),
+    bg="#FAFAFA", surface="#FFFFFF", surface_2="#F3F4F6", surface_3="#E5E7EB",
+    text="#0D0D0D", text_dim="#3F3F46", text_faint="#71717A",
+    accent="#111111", accent_2="#F4F4F5", border="#0D0D0D",
+    border_width=3, radius=4, hard_shadow=True, shadow_offset=(7, 7),
     background="screentone", halftone=True, speed_lines=True, bubble=True,
-    outline_text=True, card_bg="#FFFFFF", on_accent="#FFFFFF", dot_color="#000000",
+    outline_text=True, card_bg="#FFFFFF", on_accent="#FFFFFF", dot_color="#0D0D0D",
+    bubble_bg="#FFFFFF", bubble_text="#0D0D0D",
 )
 
 POP = Skin(
     key="pop", name_zh="波普糖果", name_en="Pop",
-    bg="#FFE9F4", surface="#FFFFFF", surface_2="#FFD6EA", surface_3="#FFBBDD",
-    text="#2B1055", text_dim="#5B3A8C", text_faint="#8A6BB5",
-    accent="#FF4D8D", accent_2="#7B5CFF", border="#2B1055",
-    border_width=4, radius=20, hard_shadow=True, shadow_offset=(7, 7),
+    bg="#FFF5FA", surface="#FFFFFF", surface_2="#FFE4F1", surface_3="#FFD1E8",
+    text="#2E114D", text_dim="#633D8B", text_faint="#8E6DB3",
+    accent="#FF4D94", accent_2="#2DD4E8", border="#2E114D",
+    border_width=3, radius=18, hard_shadow=True, shadow_offset=(7, 7),
     background="pop", halftone=True, speed_lines=False, bubble=True,
-    outline_text=True, card_bg="#FFFFFF", on_accent="#FFFFFF", dot_color="#FF4D8D",
+    outline_text=True, card_bg="#FFFFFF", on_accent="#FFFFFF", dot_color="#FF4D94",
+    bubble_bg="#FFE66D", bubble_text="#2E114D",
 )
 
 SKINS: Dict[str, Skin] = {s.key: s for s in (GLASS, COMIC, MANGA, POP)}
 DEFAULT_SKIN = "glass"
+
+_MODE_TO_SKIN = {
+    "speedlines": "comic",
+    "screentone": "manga",
+    "pop": "pop",
+}
 
 
 def skin(key: Optional[str]) -> Skin:
@@ -136,18 +145,21 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
     """按皮肤生成全局样式表。"""
     s = skin_obj or GLASS
     bw = s.border_width
+    bw_sub = max(1, bw - 1) if s.key == "glass" else max(2, bw - 1)
     radius = s.radius
-    radius_sm = max(2, radius - 6)
+    radius_sm = max(3, radius - 6)
     border = s.border
     accent_grad = (
         f"qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {s.accent}, stop:1 {s.accent_2})"
         if s.key == "glass" else s.accent
     )
-    primary_text = s.on_accent if s.key != "manga" else "#FFFFFF"
+    primary_text = s.on_accent
+    primary_hover = s.accent_2 if s.key == "glass" else QColor(s.accent).lighter(112).name()
+    input_bg = s.surface if s.is_light else "#070B16"
     return f"""
     QWidget {{
         color: {s.text};
-        font-family: "Microsoft YaHei UI", "Segoe UI";
+        font-family: "Microsoft YaHei UI", "Segoe UI", "Noto Sans CJK SC";
     }}
     QWidget#Root {{ background: {s.bg}; }}
     QLabel {{ background: transparent; }}
@@ -155,46 +167,46 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
     QLabel[cls="h2"] {{ font-size: 17px; font-weight: 700; color: {s.text}; }}
     QLabel[cls="sub"] {{ font-size: 12px; color: {s.text_dim}; }}
     QLabel[cls="dim"] {{ color: {s.text_dim}; }}
-    QLabel[cls="mono"] {{ font-family: "Consolas"; }}
+    QLabel[cls="mono"] {{ font-family: "Consolas", "DejaVu Sans Mono"; }}
 
     QFrame[cls="card"] {{
         background: {s.surface};
-        border: {bw}px solid {border};
+        border: {bw_sub}px solid {border};
         border-radius: {radius}px;
     }}
     QFrame[cls="card-2"] {{
         background: {s.surface_2};
-        border: {bw}px solid {border};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
     }}
 
     QPushButton {{
         background: {s.surface_2};
-        border: {max(1, bw - 1)}px solid {border};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         padding: 8px 16px;
         color: {s.text};
-        font-weight: 600;
+        font-weight: 700;
     }}
     QPushButton:hover {{ background: {s.surface_3}; }}
     QPushButton:pressed {{ background: {s.surface_2}; }}
     QPushButton:disabled {{ color: {s.text_faint}; background: {s.surface}; }}
     QPushButton[cls="primary"] {{
         background: {accent_grad};
-        border: {bw}px solid {border};
+        border: {bw_sub}px solid {border};
         color: {primary_text};
         font-weight: 800;
     }}
-    QPushButton[cls="primary"]:hover {{ background: {s.accent_2}; }}
-    QPushButton[cls="ghost"] {{ background: transparent; border: {max(1, bw - 1)}px solid {border}; }}
+    QPushButton[cls="primary"]:hover {{ background: {primary_hover}; }}
+    QPushButton[cls="ghost"] {{ background: transparent; border: {bw_sub}px solid {border}; }}
     QPushButton[cls="ghost"]:hover {{ background: {s.surface_3}; }}
-    QPushButton[cls="danger"] {{ background: rgba(248,113,113,0.16); border: {max(1, bw - 1)}px solid #F87171; color: #DC2626; }}
+    QPushButton[cls="danger"] {{ background: rgba(248,113,113,0.16); border: {bw_sub}px solid #F87171; color: #DC2626; }}
     QPushButton[cls="icon"] {{ padding: 6px; border-radius: {radius_sm}px; background: transparent; border: none; }}
     QPushButton[cls="icon"]:hover {{ background: {s.surface_3}; }}
 
     QLineEdit, QPlainTextEdit, QTextEdit {{
-        background: {s.surface if s.is_light else '#070B16'};
-        border: {max(1, bw - 1)}px solid {border};
+        background: {input_bg};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         padding: 8px 12px;
         selection-background-color: {s.accent};
@@ -202,15 +214,15 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
     QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {{ border-color: {s.accent}; }}
 
     QComboBox {{
-        background: {s.surface if s.is_light else '#070B16'};
-        border: {max(1, bw - 1)}px solid {border};
+        background: {input_bg};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         padding: 7px 12px;
         min-height: 20px;
     }}
     QComboBox QAbstractItemView {{
         background: {s.surface};
-        border: {bw}px solid {border};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         selection-background-color: {s.accent};
         outline: none;
@@ -218,16 +230,16 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
     }}
 
     QSpinBox, QDoubleSpinBox {{
-        background: {s.surface if s.is_light else '#070B16'};
-        border: {max(1, bw - 1)}px solid {border};
+        background: {input_bg};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         padding: 6px 10px;
         min-width: 72px;
     }}
 
     QListWidget {{
-        background: {s.surface if s.is_light else '#070B16'};
-        border: {max(1, bw - 1)}px solid {border};
+        background: {input_bg};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         padding: 6px;
         outline: none;
@@ -248,14 +260,14 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
     QToolTip {{
         background: {s.surface};
         color: {s.text};
-        border: {max(1, bw - 1)}px solid {border};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         padding: 6px 10px;
     }}
 
     QMenu {{
         background: {s.surface};
-        border: {bw}px solid {border};
+        border: {bw_sub}px solid {border};
         border-radius: {radius_sm}px;
         padding: 6px;
     }}
@@ -266,8 +278,8 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
     QCheckBox {{ spacing: 8px; }}
     QCheckBox::indicator {{
         width: 18px; height: 18px; border-radius: {4 if s.is_light else 5}px;
-        border: {max(1, bw - 1)}px solid {border};
-        background: {s.surface if s.is_light else '#070B16'};
+        border: {bw_sub}px solid {border};
+        background: {input_bg};
     }}
     QCheckBox::indicator:checked {{ background: {s.accent}; border-color: {border}; }}
     """
@@ -277,8 +289,8 @@ def build_qss(skin_obj: Optional[Skin] = None) -> str:
 # 漫画绘制原语
 # --------------------------------------------------------------------------- #
 def draw_halftone(painter: QPainter, rect: QRectF, color: str = "#000000",
-                  spacing: float = 14.0, max_radius: float = 5.0,
-                  angle: float = 0.0, alpha: int = 60,
+                  spacing: float = 14.0, max_radius: float = 4.5,
+                  angle: float = 0.0, alpha: int = 50,
                   falloff: Optional[Callable[[float, float], float]] = None) -> None:
     """网点（Ben-Day dots）。``falloff(x, y)`` 返回 0-1 的点大小系数。"""
     painter.save()
@@ -289,11 +301,11 @@ def draw_halftone(painter: QPainter, rect: QRectF, color: str = "#000000",
     cos_a, sin_a = math.cos(angle), math.sin(angle)
     diag = math.hypot(rect.width(), rect.height())
     cx, cy = rect.center().x(), rect.center().y()
-    steps = int(diag / spacing) + 2
+    steps = int(diag / max(2.0, spacing)) + 2
     for row in range(-steps, steps):
         for col in range(-steps, steps):
             gx = col * spacing + (spacing / 2.0 if row % 2 else 0.0)
-            gy = row * spacing * 0.86
+            gy = row * spacing * 0.866
             x = cx + gx * cos_a - gy * sin_a
             y = cy + gx * sin_a + gy * cos_a
             if not rect.contains(QPointF(x, y)):
@@ -307,22 +319,22 @@ def draw_halftone(painter: QPainter, rect: QRectF, color: str = "#000000",
 
 
 def draw_speed_lines(painter: QPainter, rect: QRectF, color: str = "#000000",
-                     count: int = 72, inner: float = 0.42, width: float = 5.0,
-                     phase: float = 0.0, alpha: int = 46, seed: int = 7) -> None:
-    """集中线：从四周指向中心的放射线（漫画的速度感/冲击感）。"""
+                     count: int = 64, inner: float = 0.48, width: float = 4.5,
+                     phase: float = 0.0, alpha: int = 36, seed: int = 7) -> None:
+    """集中线：从四周指向中心的放射线。"""
     painter.save()
     base = QColor(color)
     base.setAlpha(alpha)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QBrush(base))
     cx, cy = rect.center().x(), rect.center().y()
-    radius = math.hypot(rect.width(), rect.height()) / 2.0
+    radius = max(1.0, math.hypot(rect.width(), rect.height()) / 2.0)
     rng = random.Random(seed)
     for index in range(count):
         angle = (index / count) * math.tau + phase
-        jitter = rng.uniform(0.82, 1.25)
+        jitter = rng.uniform(0.85, 1.22)
         inner_r = radius * inner * jitter
-        half = width * rng.uniform(0.35, 1.0)
+        half = width * rng.uniform(0.3, 0.95)
         path = QPainterPath()
         tip = QPointF(cx + math.cos(angle) * inner_r, cy + math.sin(angle) * inner_r)
         left = QPointF(cx + math.cos(angle - half / radius) * radius * 1.4,
@@ -338,9 +350,9 @@ def draw_speed_lines(painter: QPainter, rect: QRectF, color: str = "#000000",
 
 
 def draw_burst(painter: QPainter, center: QPointF, outer: float, inner: float,
-               points: int = 12, fill: str = "#FFD60A", border: str = "#111111",
+               points: int = 12, fill: str = "#FFE042", border: str = "#141414",
                border_width: float = 4.0, rotation: float = 0.0) -> None:
-    """爆炸框（漫画里的「POW!」底板）。"""
+    """爆炸框（漫画风多角星徽章）。"""
     painter.save()
     path = QPainterPath()
     for index in range(points * 2):
@@ -361,10 +373,10 @@ def draw_burst(painter: QPainter, center: QPointF, outer: float, inner: float,
 
 
 def draw_outlined_text(painter: QPainter, rect: QRectF, text: str, font: QFont,
-                       fill: str = "#FFFFFF", stroke: str = "#111111",
-                       stroke_width: float = 6.0,
+                       fill: str = "#FFFFFF", stroke: str = "#141414",
+                       stroke_width: float = 5.0,
                        flags=Qt.AlignmentFlag.AlignCenter) -> None:
-    """带描边的文字（漫画标题常用）。"""
+    """带描边的文字（漫画标题/倒计时常用）。"""
     painter.save()
     painter.setFont(font)
     metrics = painter.fontMetrics()
@@ -383,8 +395,8 @@ def draw_outlined_text(painter: QPainter, rect: QRectF, text: str, font: QFont,
 
 
 def hard_shadow_effect(widget: QWidget, offset: Tuple[int, int] = (8, 8),
-                       color: str = "#000000"):  # noqa: ANN201
-    """漫画风硬投影（无模糊的偏移黑影）。"""
+                       color: str = "#141414"):  # noqa: ANN201
+    """漫画风硬投影（无模糊的实心偏移阴影）。"""
     from PyQt6.QtWidgets import QGraphicsDropShadowEffect
 
     effect = QGraphicsDropShadowEffect(widget)
@@ -395,29 +407,35 @@ def hard_shadow_effect(widget: QWidget, offset: Tuple[int, int] = (8, 8),
 
 
 # --------------------------------------------------------------------------- #
-# 组件：对话气泡 / 漫画按钮
+# 组件：漫画对话气泡 / 按压下沉漫画按钮
 # --------------------------------------------------------------------------- #
 class SpeechBubble(QWidget):
-    """漫画对话气泡（带小尾巴），内部承载一个 QLabel。"""
+    """漫画对话气泡（带硬投影与干净小尾巴），内部承载一个 QLabel。"""
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self._fill = "#FFD60A"
-        self._border = "#111111"
+        self._fill = "#FFE042"
+        self._border = "#141414"
         self._border_width = 4
-        self._radius = 18
+        self._radius = 16
+        self._shadow = 5
         self.label = QLabel(self)
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label.setWordWrap(True)
         self.label.setStyleSheet("background: transparent; border: none;")
-        self.setMinimumHeight(64)
+        self.setMinimumHeight(82)
 
     def set_text(self, text: str) -> None:
         self.label.setText(text)
         self._layout_label()
 
-    def set_style(self, fill: str, border: str, border_width: int = 4, radius: int = 18) -> None:
-        self._fill, self._border, self._border_width, self._radius = fill, border, border_width, radius
+    def set_style(self, fill: str, border: str, border_width: int = 4, radius: int = 16) -> None:
+        self._fill = fill
+        self._border = border
+        self._border_width = border_width
+        self._radius = radius
+        self._shadow = 5 if border_width > 0 else 0
+        self._layout_label()
         self.update()
 
     def set_font(self, font: QFont) -> None:
@@ -428,61 +446,94 @@ class SpeechBubble(QWidget):
         self.label.setStyleSheet(f"background: transparent; border: none; color: {color};")
 
     def _layout_label(self) -> None:
-        self.label.setGeometry(20, 12, max(10, self.width() - 40), max(10, self.height() - 30))
+        if self._border_width <= 0:
+            self.label.setGeometry(8, 4, max(10, self.width() - 16), max(10, self.height() - 8))
+            return
+        tail_h = 16
+        pad_x = 22
+        pad_y = 10
+        body_w = max(10, self.width() - self._shadow - pad_x * 2)
+        body_h = max(10, self.height() - tail_h - self._shadow - pad_y * 2)
+        self.label.setGeometry(pad_x, pad_y, body_w, body_h)
 
     def resizeEvent(self, event) -> None:  # noqa: ANN001
         super().resizeEvent(event)
         self._layout_label()
 
-    @safe_paint
-    def paintEvent(self, _event) -> None:  # noqa: ANN001
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = self.width(), self.height()
-        body = QRectF(self._border_width / 2.0, self._border_width / 2.0,
-                      w - self._border_width, h - 22)
+    def _bubble_path(self, dx: float = 0.0, dy: float = 0.0) -> QPainterPath:
+        bw = self._border_width
+        tail_h = 16.0
+        w = max(40.0, self.width() - self._shadow)
+        h = max(40.0, self.height() - self._shadow)
+        body = QRectF(bw / 2.0 + dx, bw / 2.0 + dy, w - bw, h - tail_h - bw / 2.0)
         path = QPainterPath()
         path.addRoundedRect(body, self._radius, self._radius)
-        # 尾巴
         tail = QPainterPath()
-        tail.moveTo(w * 0.30, body.bottom() - 2)
-        tail.lineTo(w * 0.24, h - 3)
-        tail.lineTo(w * 0.42, body.bottom() - 2)
+        tx = body.left() + body.width() * 0.24
+        tail.moveTo(tx, body.bottom() - 2)
+        tail.lineTo(tx - 10, h - bw / 2.0 + dy)
+        tail.lineTo(tx + 22, body.bottom() - 2)
         tail.closeSubpath()
-        path = path.united(tail)
+        return path.united(tail)
+
+    @safe_paint
+    def paintEvent(self, _event) -> None:  # noqa: ANN001
+        if self._border_width <= 0 or self._fill == "transparent":
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # 硬投影
+        if self._shadow > 0:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(QColor(self._border)))
+            painter.drawPath(self._bubble_path(self._shadow, self._shadow))
+
+        # 气泡主体
+        main_path = self._bubble_path(0.0, 0.0)
         painter.setBrush(QBrush(QColor(self._fill)))
         pen = QPen(QColor(self._border), self._border_width)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
-        painter.drawPath(path)
+        painter.drawPath(main_path)
+
+        # 顶部轻微漫画高光条
+        bw = self._border_width
+        hi_rect = QRectF(bw + 10, bw + 4, max(0.0, self.width() - self._shadow - bw * 2 - 20), 4)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 110))
+        painter.drawRoundedRect(hi_rect, 2, 2)
         painter.end()
 
 
 class ComicButton(QPushButton):
-    """漫画风按钮：粗描边 + 硬投影，按下时整体下沉。
+    """漫画风按钮：粗描边 + 实心硬投影，按下时向右下沉入阴影。
 
-    ``set_soft(True)`` 时切换为玻璃拟态外观（渐变 + 细边框 + 无投影），
-    这样同一个按钮类可以同时服务两套皮肤。
+    ``set_soft(True)`` 时切换为玻璃拟态渐变外观。
     """
 
     def __init__(self, text: str = "", primary: bool = False, parent: Optional[QWidget] = None) -> None:
         super().__init__(text, parent)
         self._primary = primary
-        self._fill = "#FFD60A"
-        self._text_color = "#111111"
-        self._border = "#111111"
+        self._fill = "#FFE042"
+        self._text_color = "#141414"
+        self._border = "#141414"
         self._border_width = 3
         self._offset = 5
         self._soft = False
         self._grad = ("#5B8CFF", "#22D3EE")
-        self._radius = 8
+        self._radius = 10
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(44)
+        self.setMinimumHeight(46)
 
-    def set_colors(self, fill: str, text_color: str, border: str = "#111111",
-                   border_width: int = 3, offset: int = 5, radius: int = 8) -> None:
-        self._fill, self._text_color = fill, text_color
-        self._border, self._border_width, self._offset, self._radius = border, border_width, offset, radius
+    def set_colors(self, fill: str, text_color: str, border: str = "#141414",
+                   border_width: int = 3, offset: int = 5, radius: int = 10) -> None:
+        self._fill = fill
+        self._text_color = text_color
+        self._border = border
+        self._border_width = border_width
+        self._offset = offset
+        self._radius = radius
         self._soft = False
         self.update()
 
@@ -525,27 +576,40 @@ class ComicButton(QPushButton):
             painter.end()
             return
 
+        bw = float(self._border_width)
+        off = float(self._offset)
         pressed = self.isDown()
-        offset = 1 if pressed else self._offset
-        body = QRectF(offset, offset, w - self._offset - 2, h - self._offset - 2)
+        bw_half = bw / 2.0
+        box_w = max(8.0, w - off - bw)
+        box_h = max(8.0, h - off - bw)
 
-        # 硬投影
+        # 实心硬投影始终固定在右下方
+        shadow_rect = QRectF(bw_half + off, bw_half + off, box_w, box_h)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor(self._border)))
-        painter.drawRoundedRect(
-            QRectF(self._offset, self._offset, w - self._offset - 2, h - self._offset - 2),
-            self._radius, self._radius,
-        )
-        # 本体
+        painter.drawRoundedRect(shadow_rect, self._radius, self._radius)
+
+        # 按钮本体：未按下在左上，按下时向右下沉入投影
+        shift = (off - 1.5) if pressed else 0.0
+        body = QRectF(bw_half + shift, bw_half + shift, box_w, box_h)
         fill = QColor(self._fill)
         if self.underMouse() and not pressed:
             fill = fill.lighter(108)
         painter.setBrush(QBrush(fill))
-        painter.setPen(QPen(QColor(self._border), self._border_width))
+        painter.setPen(QPen(QColor(self._border), bw))
         painter.drawRoundedRect(body, self._radius, self._radius)
+
+        # 顶部高光条
+        if not pressed and body.width() > 28:
+            hi = QRectF(body.left() + 10, body.top() + 4, body.width() - 20, 3.5)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 85))
+            painter.drawRoundedRect(hi, 2, 2)
 
         # 文字
         font.setWeight(QFont.Weight.ExtraBold)
+        if font.pointSize() <= 0:
+            font.setPointSize(11)
         painter.setFont(font)
         painter.setPen(QColor(self._text_color))
         painter.drawText(body, Qt.AlignmentFlag.AlignCenter, self.text())
@@ -553,47 +617,67 @@ class ComicButton(QPushButton):
 
 
 # --------------------------------------------------------------------------- #
-# 背景：漫画风
+# 背景：插画优先 + 轻量动态漫画叠层
 # --------------------------------------------------------------------------- #
 def paint_comic_background(painter: QPainter, w: int, h: int, mode: str,
                            accent: str, dot_color: str, phase: float = 0.0) -> None:
-    """绘制漫画风背景（speedlines / screentone / pop）。"""
+    """绘制漫画风全屏背景（优先使用高精皮肤插画，缺失时退回矢量绘制）。"""
     rect = QRectF(0, 0, w, h)
+    skin_key = _MODE_TO_SKIN.get(mode, "")
+    pixmap = skin_bg_pixmap(skin_key) if skin_key else None
+
+    if pixmap is not None and not pixmap.isNull():
+        scaled = pixmap.scaled(
+            w, h,
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        sx = max(0, (scaled.width() - w) // 2)
+        sy = max(0, (scaled.height() - h) // 2)
+        painter.drawPixmap(0, 0, scaled, sx, sy, w, h)
+
+        # 轻量动态点缀：不破坏插画明度，只增加呼吸感
+        if mode == "speedlines":
+            draw_speed_lines(
+                painter, rect, "#141414", count=36, inner=0.58, width=3.0,
+                phase=phase * 0.12, alpha=16, seed=19,
+            )
+        elif mode == "screentone":
+            draw_speed_lines(
+                painter, rect, "#0D0D0D", count=40, inner=0.56, width=2.8,
+                phase=phase * 0.14, alpha=20, seed=23,
+            )
+        return
+
+    # 兜底矢量背景（资源缺失时依然保持明快干净）
     if mode == "speedlines":
-        # 渐变底 + 网点 + 集中线 + 中心爆炸框
-        gradient = QRadialGradient(QPointF(w / 2.0, h / 2.0), max(w, h) * 0.75)
-        gradient.setColorAt(0.0, QColor("#FFFFFF"))
-        gradient.setColorAt(0.55, QColor(accent))
-        gradient.setColorAt(1.0, QColor("#FFFFFF"))
+        gradient = QRadialGradient(QPointF(w / 2.0, h / 2.0), max(w, h) * 0.72)
+        gradient.setColorAt(0.0, QColor("#FFFDF5"))
+        gradient.setColorAt(0.55, QColor(accent or "#FFE042"))
+        gradient.setColorAt(1.0, QColor("#00B4D8"))
         painter.fillRect(rect, QBrush(gradient))
         draw_halftone(
-            painter, rect, dot_color, spacing=18, max_radius=5.5, angle=0.5, alpha=40,
-            falloff=lambda x, y: 1.0 - min(1.0, math.hypot(x - w / 2.0, y - h / 2.0) / (max(w, h) * 0.6)),
+            painter, rect, dot_color, spacing=18, max_radius=4.5, angle=0.5, alpha=32,
+            falloff=lambda x, y: min(1.0, math.hypot(x - w / 2.0, y - h / 2.0) / (max(w, h) * 0.6)),
         )
-        draw_speed_lines(painter, rect, dot_color, count=80, inner=0.46, width=6.0,
-                         phase=phase * 0.2, alpha=34)
-        burst_r = min(w, h) * 0.46
-        draw_burst(painter, QPointF(w / 2.0, h / 2.0), burst_r, burst_r * 0.72,
-                   points=14, fill="#FFD60A", border=dot_color, border_width=5,
-                   rotation=phase * 0.05)
+        draw_speed_lines(painter, rect, dot_color, count=64, inner=0.48, width=5.0,
+                         phase=phase * 0.15, alpha=36)
     elif mode == "screentone":
         painter.fillRect(rect, QColor("#FFFFFF"))
         draw_halftone(
-            painter, rect, "#000000", spacing=13, max_radius=4.2, angle=0.35, alpha=64,
-            falloff=lambda x, y: 0.35 + 0.65 * min(1.0, math.hypot(x - w / 2.0, y - h * 0.42)
-                                                   / (max(w, h) * 0.62)),
+            painter, rect, "#0D0D0D", spacing=12, max_radius=3.8, angle=0.35, alpha=52,
+            falloff=lambda x, y: max(0.0, (math.hypot(x - w / 2.0, y - h / 2.0) / (max(w, h) * 0.58)) - 0.35),
         )
-        draw_speed_lines(painter, rect, "#000000", count=64, inner=0.50, width=5.0,
-                         phase=phase * 0.2, alpha=30, seed=11)
+        draw_speed_lines(painter, rect, "#0D0D0D", count=64, inner=0.46, width=4.5,
+                         phase=phase * 0.15, alpha=42, seed=11)
     elif mode == "pop":
         gradient = QLinearGradient(0, 0, w, h)
-        gradient.setColorAt(0.0, QColor("#FFE9F4"))
-        gradient.setColorAt(0.5, QColor("#E5DBFF"))
-        gradient.setColorAt(1.0, QColor("#D7F5FF"))
+        gradient.setColorAt(0.0, QColor("#FFF0F7"))
+        gradient.setColorAt(0.5, QColor("#FFFDF5"))
+        gradient.setColorAt(1.0, QColor("#E0F9FF"))
         painter.fillRect(rect, QBrush(gradient))
-        # 大波点
         draw_halftone(
-            painter, rect, accent, spacing=44, max_radius=13, angle=0.3, alpha=46,
-            falloff=lambda x, y: 0.55 + 0.45 * math.sin((x + y) / 90.0 + phase),
+            painter, rect, accent or "#FF4D94", spacing=40, max_radius=12, angle=0.3, alpha=48,
+            falloff=lambda x, y: 0.45 + 0.55 * math.sin((x + y) / 90.0 + phase),
         )
-        draw_halftone(painter, rect, "#7B5CFF", spacing=44, max_radius=9, angle=1.1, alpha=30)
+        draw_halftone(painter, rect, "#2DD4E8", spacing=46, max_radius=9, angle=1.1, alpha=36)

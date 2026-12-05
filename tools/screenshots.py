@@ -59,16 +59,29 @@ def load_fonts(app: QApplication) -> None:
     """离屏平台没有任何系统字体，这里手动注册常用中文字体，保证截图可读。"""
     from PyQt6.QtGui import QFont, QFontDatabase
 
+    loaded_families = []
     for path in (
         r"C:\Windows\Fonts\msyh.ttc",
         r"C:\Windows\Fonts\msyhbd.ttc",
         r"C:\Windows\Fonts\segoeui.ttf",
         r"C:\Windows\Fonts\segoeuib.ttf",
         r"C:\Windows\Fonts\consola.ttf",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ):
         if os.path.exists(path):
-            QFontDatabase.addApplicationFont(path)
-    app.setFont(QFont("Microsoft YaHei UI", 10))
+            fid = QFontDatabase.addApplicationFont(path)
+            if fid >= 0:
+                loaded_families.extend(QFontDatabase.applicationFontFamilies(fid))
+    default_family = "Microsoft YaHei UI"
+    if default_family not in QFontDatabase.families():
+        for cand in ("Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Micro Hei", "DejaVu Sans"):
+            if cand in loaded_families or cand in QFontDatabase.families():
+                default_family = cand
+                break
+    app.setFont(QFont(default_family, 10))
 
 
 def main(out_dir: str) -> int:

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""静态资源：挂件插画、应用图标。
+"""静态资源：挂件插画、皮肤背景/宠物插画、应用图标。
 
 资源路径同时兼容「源码运行」与「PyInstaller 打包」两种形态。
 """
@@ -21,6 +21,7 @@ from PyQt6.QtGui import (
 )
 
 PET_THEMES = ("morning", "noon", "afternoon", "evening", "night", "rain", "cold", "hot")
+SKIN_ART_KEYS = ("comic", "manga", "pop")
 
 _CACHE: Dict[str, QPixmap] = {}
 
@@ -41,14 +42,46 @@ def resource_path(*parts: str) -> str:
 def pet_pixmap(theme: str) -> QPixmap:
     """按装扮名读取猫咪挂件插画（带缓存，缺失时回退到午后款）。"""
     theme = theme if theme in PET_THEMES else "afternoon"
-    if theme in _CACHE:
-        return _CACHE[theme]
+    cache_key = f"pet:{theme}"
+    if cache_key in _CACHE:
+        return _CACHE[cache_key]
     path = resource_path("pets", f"pet_{theme}.png")
     pixmap = QPixmap(path)
     if pixmap.isNull():
         fallback = resource_path("pets", "pet_afternoon.png")
         pixmap = QPixmap(fallback)
-    _CACHE[theme] = pixmap
+    _CACHE[cache_key] = pixmap
+    return pixmap
+
+
+def skin_bg_pixmap(skin_key: str) -> QPixmap:
+    """按皮肤名读取全屏漫画背景插画（带缓存）。"""
+    if skin_key not in SKIN_ART_KEYS:
+        return QPixmap()
+    cache_key = f"skin_bg:{skin_key}"
+    if cache_key in _CACHE:
+        return _CACHE[cache_key]
+    for ext in ("jpg", "png"):
+        path = resource_path("skins", f"bg_{skin_key}.{ext}")
+        if os.path.exists(path):
+            pixmap = QPixmap(path)
+            if not pixmap.isNull():
+                _CACHE[cache_key] = pixmap
+                return pixmap
+    return QPixmap()
+
+
+def skin_pet_pixmap(skin_key: str) -> QPixmap:
+    """按皮肤名读取漫画风透明猫咪挂件插画（带缓存）。"""
+    if skin_key not in SKIN_ART_KEYS:
+        return QPixmap()
+    cache_key = f"skin_pet:{skin_key}"
+    if cache_key in _CACHE:
+        return _CACHE[cache_key]
+    path = resource_path("skins", f"pet_{skin_key}.png")
+    pixmap = QPixmap(path) if os.path.exists(path) else QPixmap()
+    if not pixmap.isNull():
+        _CACHE[cache_key] = pixmap
     return pixmap
 
 
