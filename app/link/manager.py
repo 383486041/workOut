@@ -193,7 +193,13 @@ class LinkManager(QObject):
             share_clipboard=bool(link.get("share_clipboard", True)),
             share_files=bool(link.get("share_files", True)),
         )
-        self._session.set_dwell(int(link.get("dwell_ms", 110) or 110), int(link.get("edge_px", 2) or 2))
+        # 注意：dwell_ms 允许为 0（零延时），不能用 `or` 兜底，否则 0 会被当成缺省值
+        dwell = link.get("dwell_ms", 110)
+        edge_px = link.get("edge_px", 2)
+        self._session.set_dwell(
+            110 if dwell is None else int(dwell),
+            2 if edge_px is None else int(edge_px),
+        )
         self._session.require_pin = bool(link.get("require_pin", False))
         self._session.pin = str(link.get("pin") or "")
         self._files.set_receive_dir(self._receive_dir())

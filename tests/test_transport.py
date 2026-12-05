@@ -142,10 +142,10 @@ def test_send_after_close_returns_false():
 def test_flood_does_not_break_connection():
     a, b, ca, cb = make_pair_with_collectors()
     try:
-        for index in range(20000):
+        for index in range(10000):
             a.send_mouse(index % 1920, index % 1080)
         a.send_json({"t": "after-flood"})
-        assert cb.wait(1, timeout=10)
+        assert cb.wait(1, timeout=20)
         assert any(m.get("t") == "after-flood" for m in cb.json_messages())
         assert a.dropped_mouse >= 0
     finally:

@@ -112,6 +112,8 @@ class LinkSession:
         self._exit_detector = EdgeDetector(self.dwell_ms, self.edge_px)
         self._edge_push_at: Optional[int] = None
         self._last_outward_push = 0
+        self._exit_push_at: Optional[int] = None
+        self._last_exit_push = 0
 
         self._pressed_keys: set = set()
         self._pressed_buttons: set = set()
@@ -208,6 +210,7 @@ class LinkSession:
             self._forwarded_keys.clear()
             self._forwarded_buttons.clear()
             self._edge_push_at = None
+            self._exit_push_at = None
             self._drag_armed = False
             self._left_down = False
         if had_peer:
@@ -409,6 +412,7 @@ class LinkSession:
             self._detector.arm_cooldown(self._now_ms())
             self._exit_detector.reset()
             self._edge_push_at = None
+            self._exit_push_at = None
             self.switches += 1
             target = list(self._peer_cursor)
         conn.send_json(proto.release_all())
@@ -426,6 +430,7 @@ class LinkSession:
             x, y = entry_point(self._my_rect, self._side, pos)
             self._forwarded_keys.clear()
             self._forwarded_buttons.clear()
+            self._exit_push_at = None
         try:
             self._backend.warp(x, y)
         except Exception:  # noqa: BLE001
@@ -593,7 +598,17 @@ class LinkSession:
             self._peer_cursor = [cx, cy]
             conn.send_mouse(cx, cy)
             self.forwarded_moves += 1
-            if self._exit_detector.feed(self._peer_rect, cx, cy, dx, dy, self._peer_entry_side, self._now_ms()):
+            now = self._now_ms()
+            # 记录「在对端边缘持续外推」的起点，供后台线程处理「顶住不动」的情况
+            if is_at_edge(self._peer_rect, cx, cy, self._peer_entry_side, self.edge_px) and \
+                    is_pushing(self._peer_entry_side, dx, dy):
+                self._last_exit_push = now
+                if self._exit_push_at is None:
+                    self._exit_push_at = now
+            else:
+                self._exit_push_at = None
+            if self._exit_detector.feed(self._peer_rect, cx, cy, dx, dy, self._peer_entry_side, now):
+                self._exit_push_at = None
                 self._leave_forward("edge")
         elif event.kind == BUTTON:
             conn.send_json(proto.button(event.button, event.down))
@@ -666,6 +681,9 @@ class LinkSession:
 
     def _check_edge_hold(self, now: int) -> None:
         """光标「顶住边缘不动」也应触发切换（不要求持续抖动）。"""
+        if self._mode == Mode.FORWARD:
+            self._check_exit_hold(now)
+            return
         if self._mode != Mode.LOCAL or self._peer is None or not self.share_mouse:
             self._edge_push_at = None
             return
@@ -686,6 +704,22 @@ class LinkSession:
         self._edge_push_at = None
         self._detector.arm_cooldown(now)
         self._trigger_edge(cur[0], cur[1])
+
+    def _check_exit_hold(self, now: int) -> None:
+        """FORWARD 模式下，对端虚拟光标「顶住边缘不动」也应切回本机。"""
+        if self._exit_push_at is None or self._conn is None:
+            return
+        if now - self._exit_push_at < self.dwell_ms:
+            return
+        if now - self._last_exit_push > 400:
+            self._exit_push_at = None
+            return
+        cx, cy = self._peer_cursor
+        if not is_at_edge(self._peer_rect, cx, cy, self._peer_entry_side, self.edge_px):
+            self._exit_push_at = None
+            return
+        self._exit_push_at = None
+        self._leave_forward("edge")
 
     def _poll_clipboard(self) -> None:
         if not self.share_clipboard or self._clipboard is None or not self.connected:

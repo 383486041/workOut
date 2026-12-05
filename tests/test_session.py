@@ -126,8 +126,9 @@ def test_handshake_exchanges_peer_info(pair):
     assert pair.a.peer["name"] == "B"
     assert pair.b.peer["name"] == "A"
     assert pair.b.side == opposite("right")
-    assert pair.rec_a.count("connected") == 1
-    assert pair.rec_b.count("connected") == 1
+    # 事件经由事件总线异步分发，这里等待一下再断言
+    assert wait_until(lambda: pair.rec_a.count("connected") == 1, timeout=3)
+    assert wait_until(lambda: pair.rec_b.count("connected") == 1, timeout=3)
 
 
 def test_bad_pin_rejected(tmp_path):
@@ -320,6 +321,41 @@ def test_hold_expires_if_no_recent_push(tmp_path):
         p.close()
 
 
+def test_exit_hold_returns_to_local(tmp_path):
+    """对端虚拟光标「顶住边缘不动」也应切回本机（与进入时手感一致）。"""
+    p = Pair(tmp_path, dwell_ms=100)
+    try:
+        assert p.wait_connected()
+        p.backend_a.emit_move(1919, 540)
+        p.clock.advance(150)
+        p.a._check_edge_hold(p.clock())
+        assert p.a.mode == Mode.FORWARD
+
+        p.backend_a.emit_move(1919 - 40, 540)     # 往回推一下，然后停住
+        p.clock.advance(150)
+        p.a._check_edge_hold(p.clock())
+        assert p.a.mode == Mode.LOCAL
+    finally:
+        p.close()
+
+
+def test_exit_hold_expires(tmp_path):
+    p = Pair(tmp_path, dwell_ms=100)
+    try:
+        assert p.wait_connected()
+        p.backend_a.emit_move(1919, 540)
+        p.clock.advance(150)
+        p.a._check_edge_hold(p.clock())
+        assert p.a.mode == Mode.FORWARD
+
+        p.backend_a.emit_move(1919 - 40, 540)
+        p.clock.advance(600)                      # 超过「最近外推」窗口
+        p.a._check_edge_hold(p.clock())
+        assert p.a.mode == Mode.FORWARD           # 仍然停留在对端
+    finally:
+        p.close()
+
+
 def test_share_mouse_disabled(tmp_path):
     p = Pair(tmp_path, share_mouse=False)
     try:
@@ -351,7 +387,7 @@ def test_clipboard_text_a_to_b(pair):
     pair.clip_a.set_text("下班啦")
     pair.a._poll_clipboard()
     assert wait_until(lambda: pair.clip_b.text == "下班啦", timeout=3)
-    assert pair.rec_b.count("clipboard_received") == 1
+    assert wait_until(lambda: pair.rec_b.count("clipboard_received") == 1, timeout=3)
 
 
 def test_clipboard_text_b_to_a(pair):
@@ -382,7 +418,7 @@ def test_clipboard_files_trigger_transfer(pair, tmp_path):
     received = [t for t in pair.files_b.transfers() if t.status == "done"][0]
     assert os.path.exists(received.path)
     assert open(received.path, "rb").read() == src.read_bytes()
-    assert pair.rec_b.count("clipboard_received") == 1
+    assert wait_until(lambda: pair.rec_b.count("clipboard_received") == 1, timeout=3)
 
 
 def test_send_files_direct(pair, tmp_path):
@@ -392,7 +428,7 @@ def test_send_files_direct(pair, tmp_path):
     ids = pair.a.send_files([str(src)])
     assert len(ids) == 1
     assert wait_until(lambda: any(t.status == "done" for t in pair.files_b.transfers()), timeout=10)
-    assert pair.rec_a.count("files_sent") == 1
+    assert wait_until(lambda: pair.rec_a.count("files_sent") == 1, timeout=3)
 
 
 def test_send_text_puts_on_peer_clipboard(pair):

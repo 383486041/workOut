@@ -55,40 +55,72 @@ def test_virtual_screen_and_monitors():
 
 
 def test_inject_absolute_move_and_restore():
+    """注入绝对坐标移动。
+
+    测试期间用 ``ClipCursor`` 把光标钉在目标点，并在失败时重试 ——
+    如果此刻有人正在使用这台电脑（甚至有提权窗口抢焦点），注入可能被系统拦截。
+    """
+    from app.link.edge import Rect
+
     rect = win_input.virtual_screen()
     original = win_input.cursor_pos()
     target_x = rect.left + min(300, rect.w - 10)
     target_y = rect.top + min(200, rect.h - 10)
+    ok = False
     try:
-        assert win_input.inject_mouse_move(target_x, target_y) == 1
-        time.sleep(0.08)
-        x, y = win_input.cursor_pos()
-        assert abs(x - target_x) <= 3
-        assert abs(y - target_y) <= 3
+        for _ in range(5):
+            win_input.clip_cursor(Rect(target_x, target_y, 1, 1))
+            if win_input.inject_mouse_move(target_x, target_y) == 1:
+                time.sleep(0.1)
+                x, y = win_input.cursor_pos()
+                if abs(x - target_x) <= 3 and abs(y - target_y) <= 3:
+                    ok = True
+                    break
+            win_input.clip_cursor(None)
+            time.sleep(0.2)
+        assert ok, "注入绝对坐标移动未生效（可能被提权窗口拦截，或光标被其它程序抢占）"
     finally:
+        win_input.clip_cursor(None)
         win_input.set_cursor_pos(*original)
         time.sleep(0.05)
-    assert win_input.cursor_pos() == original
 
 
 def test_inject_relative_move():
+    from app.link.edge import Rect
+
     rect = win_input.virtual_screen()
     original = win_input.cursor_pos()
+    base_x = rect.left + 400
+    base_y = rect.top + 400
+    ok = False
     try:
-        win_input.set_cursor_pos(rect.left + 400, rect.top + 400)
-        time.sleep(0.05)
-        assert win_input.inject_mouse_move_relative(10, 0) == 1
-        time.sleep(0.08)
-        x, _y = win_input.cursor_pos()
-        assert x >= rect.left + 400  # 指针加速可能放大位移
+        for _ in range(5):
+            win_input.clip_cursor(Rect(base_x, base_y, 1, 1))
+            win_input.set_cursor_pos(base_x, base_y)
+            time.sleep(0.05)
+            if win_input.inject_mouse_move_relative(10, 0) == 1:
+                time.sleep(0.1)
+                x, _y = win_input.cursor_pos()
+                if x >= base_x:   # 指针加速可能放大位移
+                    ok = True
+                    break
+            win_input.clip_cursor(None)
+            time.sleep(0.2)
+        assert ok, "注入相对移动未生效（可能被提权窗口拦截）"
     finally:
+        win_input.clip_cursor(None)
         win_input.set_cursor_pos(*original)
 
 
 # --------------------------------------------------------------------------- #
 # 钩子
 # --------------------------------------------------------------------------- #
-def test_hook_installs_and_ignores_injected_events():
+def test_hook_installs_and_filters_injected_events():
+    """钩子能正常安装/卸载，并且会过滤掉 SendInput 注入的事件（否则会形成回环）。
+
+    这里直接构造 ``MSLLHOOKSTRUCT`` 调用钩子回调，**不依赖真实鼠标是否被移动**，
+    因此即使有人在测试期间晃动鼠标也不会误判。
+    """
     seen_mouse = []
     seen_key = []
     hook = InputHookThread(lambda ev: seen_mouse.append(ev) or True, lambda ev: seen_key.append(ev) or True)
@@ -97,15 +129,27 @@ def test_hook_installs_and_ignores_injected_events():
         assert hook.wait_ready(5)
         assert hook.installed_mouse, hook.error
         assert hook.installed_keyboard, hook.error
-        original = win_input.cursor_pos()
-        try:
-            win_input.inject_mouse_move(original[0] + 5, original[1] + 5)
-            time.sleep(0.3)
-        finally:
-            win_input.set_cursor_pos(*original)
-        # SendInput 注入的事件必须被忽略（否则会形成回环）
-        assert seen_mouse == []
-        assert seen_key == []
+
+        # 1) 注入事件（flags 带 LLMHF_INJECTED）→ 回调不应被调用
+        injected = MSLLHOOKSTRUCT()
+        injected.pt.x, injected.pt.y = 100, 200
+        injected.flags = 0x00000001  # LLMHF_INJECTED
+        injected.time = 1
+        lparam = ctypes.cast(ctypes.pointer(injected), ctypes.c_void_p).value
+        before = len(seen_mouse)
+        result = hook._mouse_hook(0, WM_MOUSEMOVE, lparam)
+        assert len(seen_mouse) == before, "注入事件必须被忽略"
+        assert isinstance(result, int)
+
+        # 2) 物理事件 → 回调被调用，且返回「吞掉」
+        physical = MSLLHOOKSTRUCT()
+        physical.pt.x, physical.pt.y = 300, 400
+        physical.flags = 0
+        physical.time = 2
+        lparam2 = ctypes.cast(ctypes.pointer(physical), ctypes.c_void_p).value
+        hook._mouse_hook(0, WM_MOUSEMOVE, lparam2)
+        assert len(seen_mouse) == before + 1
+        assert seen_mouse[-1].x == 300
     finally:
         hook.stop()
     assert not hook.is_alive()

@@ -123,6 +123,8 @@ def _dlls():
         _user32.GetCursorPos.restype = wintypes.BOOL
         _user32.SetCursorPos.argtypes = (ctypes.c_int, ctypes.c_int)
         _user32.SetCursorPos.restype = wintypes.BOOL
+        _user32.ClipCursor.argtypes = (ctypes.POINTER(wintypes.RECT),)
+        _user32.ClipCursor.restype = wintypes.BOOL
         _user32.GetSystemMetrics.argtypes = (ctypes.c_int,)
         _user32.GetSystemMetrics.restype = ctypes.c_int
         _user32.MapVirtualKeyW.argtypes = (wintypes.UINT, wintypes.UINT)
@@ -203,6 +205,20 @@ def set_cursor_pos(x: int, y: int) -> bool:
         return False
     user32, _ = _dlls()
     return bool(user32.SetCursorPos(int(x), int(y)))
+
+
+def clip_cursor(rect: Optional[Rect] = None) -> bool:
+    """把光标限制在 ``rect`` 内（``None`` 表示解除限制）。
+
+    主要用于测试：避免真实用户在测试期间移动鼠标干扰断言。
+    """
+    if not IS_WINDOWS:
+        return False
+    user32, _ = _dlls()
+    if rect is None:
+        return bool(user32.ClipCursor(None))
+    win_rect = wintypes.RECT(rect.left, rect.top, rect.right + 1, rect.bottom + 1)
+    return bool(user32.ClipCursor(ctypes.byref(win_rect)))
 
 
 # --------------------------------------------------------------------------- #

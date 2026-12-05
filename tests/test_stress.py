@@ -294,7 +294,7 @@ def test_clipboard_churn(tmp_path):
             pair.clip_a.set_text(f"text-{index}")
             pair.a._poll_clipboard()
             assert wait_until(lambda: pair.clip_b.text == f"text-{index}", timeout=5)
-        assert pair.rec_a.count("clipboard_sent") >= 200
+        assert wait_until(lambda: pair.rec_a.count("clipboard_sent") >= 200, timeout=5)
     finally:
         pair.close()
 
