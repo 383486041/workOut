@@ -48,6 +48,67 @@ FONTS = [
 ]
 
 
+class SkinCard(QPushButton):
+    """皮肤卡片：左边画一个迷你面板预览（配色 + 描边 + 投影），右边写名称。"""
+
+    def __init__(self, key: str, skin_obj, parent: Optional[QWidget] = None) -> None:  # noqa: ANN001
+        super().__init__(parent)
+        self.key = key
+        self.skin = skin_obj
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(168, 96)
+
+    @safe_paint
+    def paintEvent(self, _event) -> None:  # noqa: ANN001
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        s = self.skin
+        rect = QRectF(1, 1, self.width() - 2, self.height() - 2)
+        # 卡片底
+        painter.setBrush(QColor(s.bg))
+        painter.setPen(QPen(QColor(s.border), max(1, s.border_width)))
+        painter.drawRoundedRect(rect, 12, 12)
+
+        # 迷你面板
+        panel = QRectF(16, 16, 74, 44)
+        if s.hard_shadow:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(s.border))
+            painter.drawRoundedRect(panel.translated(4, 4), 6, 6)
+        painter.setBrush(QColor(s.surface))
+        painter.setPen(QPen(QColor(s.border), max(1, s.border_width)))
+        painter.drawRoundedRect(panel, 6, 6)
+        # 面板里的色条
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(s.accent))
+        painter.drawRoundedRect(QRectF(panel.left() + 8, panel.top() + 8, 30, 8), 3, 3)
+        painter.setBrush(QColor(s.accent_2))
+        painter.drawRoundedRect(QRectF(panel.left() + 8, panel.top() + 22, 46, 8), 3, 3)
+        if s.halftone:
+            from app.ui.skins import draw_halftone
+
+            draw_halftone(painter, panel, s.dot_color, spacing=7, max_radius=2.0, angle=0.4, alpha=60)
+
+        # 名称
+        font = QFont("Microsoft YaHei UI", 10, QFont.Weight.Bold)
+        painter.setFont(font)
+        painter.setPen(QColor(s.text))
+        painter.drawText(QRectF(100, 20, self.width() - 110, 22),
+                         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, s.name)
+        font_small = QFont("Microsoft YaHei UI", 8)
+        painter.setFont(font_small)
+        painter.setPen(QColor(s.text_dim))
+        painter.drawText(QRectF(100, 44, self.width() - 110, 18),
+                         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, s.key)
+
+        if self.isChecked():
+            painter.setPen(QPen(QColor(s.accent), 3))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(rect.adjusted(2, 2, -2, -2), 10, 10)
+        painter.end()
+
+
 class ThemeCard(QPushButton):
     """主题卡片：渐变色块 + 名称。"""
 
@@ -149,9 +210,46 @@ class PopupPreview(QWidget):
     def refresh(self) -> None:
         appearance = self._cfg.get("appearance", {}) or {}
         reminder = self._cfg.get("reminder", {}) or {}
+        from app.ui.skins import skin as get_skin
+
+        skin_obj = get_skin(appearance.get("skin"))
+        comic = skin_obj.key != "glass"
         theme = popup_theme(str(appearance.get("theme") or "aurora"))
         self.background.set_theme(theme)
-        self.background.set_mode(str(appearance.get("animation") or "aurora"))
+        self.background.set_skin(skin_obj.key, skin_obj.accent_2, skin_obj.dot_color)
+        if not comic:
+            self.background.set_mode(str(appearance.get("animation") or "aurora"))
+
+        if comic:
+            self.card.setStyleSheet(
+                f"QFrame#PreviewCard {{ background: {skin_obj.card_bg};"
+                f" border: {skin_obj.border_width}px solid {skin_obj.border};"
+                f" border-radius: {skin_obj.radius}px; }}"
+                f"QFrame#PreviewCard QLabel {{ background: transparent; border: none; }}"
+            )
+            self.btn_ok.setStyleSheet(
+                f"QPushButton {{ background: {skin_obj.accent}; color: {skin_obj.on_accent};"
+                f" border: 3px solid {skin_obj.border}; border-radius: 8px;"
+                f" padding: 6px 12px; font-weight: 800; }}"
+            )
+            self.btn_later.setStyleSheet(
+                f"QPushButton {{ background: #FFFFFF; color: {skin_obj.text};"
+                f" border: 3px solid {skin_obj.border}; border-radius: 8px; padding: 6px 12px; }}"
+            )
+        else:
+            self.card.setStyleSheet(
+                "QFrame#PreviewCard { background: rgba(13, 20, 38, 0.78);"
+                " border: 1px solid rgba(255,255,255,0.16); border-radius: 16px; }"
+                "QFrame#PreviewCard QLabel { background: transparent; border: none; }"
+            )
+            self.btn_ok.setStyleSheet(
+                "QPushButton { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #5B8CFF, stop:1 #22D3EE);"
+                " border: none; border-radius: 8px; padding: 6px 12px; color: #FFFFFF; font-weight: 600; }"
+            )
+            self.btn_later.setStyleSheet(
+                "QPushButton { background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.2);"
+                " border-radius: 8px; padding: 6px 12px; color: #F1F5F9; }"
+            )
         bg_type = str(appearance.get("background_type") or "theme")
         if bg_type == "image":
             from PyQt6.QtGui import QPixmap
@@ -173,14 +271,26 @@ class PopupPreview(QWidget):
         title_font = QFont(family, max(8, int(int(appearance.get("title_size", 44)) * 0.34)))
         title_font.setBold(True)
         self.title.setFont(title_font)
-        self.title.setStyleSheet(
-            f"color: {appearance.get('title_color', '#FFFFFF')}; background: transparent;"
-        )
+        if comic:
+            self.title.setStyleSheet(
+                f"color: {skin_obj.text}; background: {skin_obj.accent_2};"
+                f" border: 3px solid {skin_obj.border}; border-radius: 10px; padding: 4px 10px;"
+            )
+        else:
+            self.title.setStyleSheet(
+                f"color: {appearance.get('title_color', '#FFFFFF')}; background: transparent;"
+            )
         self.subtitle.setText(str(reminder.get("subtitle") or ""))
         sub_font = QFont(family, max(7, int(int(appearance.get("subtitle_size", 18)) * 0.42)))
         self.subtitle.setFont(sub_font)
-        self.subtitle.setStyleSheet(
-            f"color: {appearance.get('subtitle_color', '#CBD5E1')}; background: transparent;"
+        sub_color = skin_obj.text_dim if comic else str(appearance.get("subtitle_color", "#CBD5E1"))
+        self.subtitle.setStyleSheet(f"color: {sub_color}; background: transparent;")
+        self.clock.setStyleSheet(
+            (f"color: {skin_obj.text}; font-size: 26px; font-weight: 800;"
+             f" background: {skin_obj.accent_2}; border: 3px solid {skin_obj.border};"
+             f" border-radius: 8px; padding: 0 10px;")
+            if comic else
+            "color: #FFFFFF; font-size: 26px; font-weight: 700; background: transparent; border: none;"
         )
         self.clock.setVisible(bool(reminder.get("show_clock", True)))
         self.btn_later.setText(tr("reminder_later", minutes=int(reminder.get("snooze_minutes", 5) or 5)))
@@ -194,6 +304,7 @@ class AppearancePage(BasePage):
     def __init__(self, ctx) -> None:  # noqa: ANN001
         super().__init__(ctx)
         self._build_preview()
+        self._build_skins()
         self._build_themes()
         self._build_motion()
         self._build_font()
@@ -210,6 +321,22 @@ class AppearancePage(BasePage):
         self.preview = PopupPreview(self.cfg, card)
         row.addWidget(self.preview)
         card.add_layout(row)
+        self.add(card)
+
+    def _build_skins(self) -> None:
+        """皮肤画廊（玻璃拟态 / 美漫 / 日漫 / 波普）。"""
+        from app.ui.skins import SKINS
+
+        card = Card("皮肤", "一键切换整套视觉风格：描边、圆角、投影、背景与装饰", "sparkles")
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        self.skin_cards = {}
+        for index, (key, skin_obj) in enumerate(SKINS.items()):
+            widget = SkinCard(key, skin_obj, card)
+            widget.clicked.connect(lambda _c=False, k=key: self._set_skin(k))
+            grid.addWidget(widget, index // 4, index % 4)
+            self.skin_cards[key] = widget
+        card.add_layout(grid)
         self.add(card)
 
     def _build_themes(self) -> None:
@@ -329,6 +456,9 @@ class AppearancePage(BasePage):
 
     # ------------------------------------------------------------------ #
     def refresh(self) -> None:
+        skin_key = str(self.cfg.get("appearance.skin") or "glass")
+        for key, widget in getattr(self, "skin_cards", {}).items():
+            widget.setChecked(key == skin_key)
         theme = str(self.cfg.get("appearance.theme") or "aurora")
         for key, widget in self.theme_cards.items():
             widget.setChecked(key == theme)
@@ -388,6 +518,10 @@ class AppearancePage(BasePage):
     # ------------------------------------------------------------------ #
     def _set_theme(self, key: str) -> None:
         self.write("appearance.theme", key)
+        self.refresh()
+
+    def _set_skin(self, key: str) -> None:
+        self.write("appearance.skin", key)
         self.refresh()
 
     def _on_animation(self, index: int) -> None:

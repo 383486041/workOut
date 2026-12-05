@@ -26,6 +26,7 @@ WorkOut is a **Windows desktop app** that combines three things you use every da
 1. **Leave on time** — a full-screen reminder at off-work time plus a desktop countdown widget with 8 cat outfits that change with the time of day and the weather.
 2. **Cross-screen link** — control two computers with one mouse and keyboard, and **drag a file to the screen edge to transfer it to the other machine**.
 3. **Health** — sedentary and hydration reminders plus a **body-water (dehydration) estimate** based on weight, activity, temperature and intake.
+4. **4 skins** — Glass / Comic / Manga / Pop, restyling the whole app in one click.
 
 > Zero extra dependencies: everything beyond PyQt6 is plain `ctypes` against the Win32 API (SendInput, low-level hooks, OLE drag & drop). No drivers, no runtimes.
 
@@ -76,6 +77,24 @@ WorkOut is a **Windows desktop app** that combines three things you use every da
 </div>
 
 > The hydration model is a popular-science estimate, **not medical advice**.
+
+### 🎨 Skins
+
+| Skin | Style |
+| --- | --- |
+| **Glass** (default) | Dark frosted glass, soft shadows, gradient accents |
+| **Comic** | Thick black outlines, hard shadows, Ben-Day dots, speed lines, burst, speech bubble, press-down buttons |
+| **Manga** | Pure black & white, screentone, speed lines, panel feel |
+| **Pop** | Candy colours, big polka dots, thick outlines |
+
+A skin restyles the **full-screen reminder, the desktop widget (vector cartoon cat), the settings window and the reminder cards** at once.
+
+<div align="center">
+<img src="docs/assets/popup-comic.png" width="820" alt="Comic skin">
+<br>
+<img src="docs/assets/popup-manga.png" width="410" alt="Manga skin">
+<img src="docs/assets/popup-pop.png" width="410" alt="Pop skin">
+</div>
 
 ### 🧩 Extras
 

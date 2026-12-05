@@ -30,9 +30,11 @@ from PyQt6.QtWidgets import (
 
 from app.config import ConfigStore
 from app.i18n import tr, weekday_name
-from app.ui.components import ProgressRing, button, icon_button
+from app.ui.components import ProgressRing, icon_button
 from app.ui.effects import AnimatedBackground, ConfettiOverlay
 from app.ui.icons import icon_pixmap
+from app.ui.skins import ComicButton, SpeechBubble, hard_shadow_effect
+from app.ui.skins import skin as get_skin
 from app.ui.theme import (
     ACCENT,
     BORDER_STRONG,
@@ -153,11 +155,13 @@ class FullscreenPopup(QWidget):
         clock_row.addLayout(clock_box)
         card_layout.addLayout(clock_row)
 
-        # 文案
-        self.title_label = QLabel("", self.card)
+        # 文案（漫画皮肤下会变成对话气泡）
+        self.title_bubble = SpeechBubble(self.card)
+        self.title_bubble.setMinimumHeight(96)
+        self.title_label = self.title_bubble.label
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.title_label.setWordWrap(True)
-        card_layout.addWidget(self.title_label)
+        card_layout.addWidget(self.title_bubble)
 
         self.subtitle_label = QLabel("", self.card)
         self.subtitle_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -183,14 +187,14 @@ class FullscreenPopup(QWidget):
         progress_row.addWidget(self.progress_value)
         card_layout.addLayout(progress_row)
 
-        # 按钮
+        # 按钮（同一套按钮类，按皮肤切换外观）
         button_row = QHBoxLayout()
-        button_row.setSpacing(14)
-        self.btn_confirm = button(tr("reminder_confirm"), "primary", "check", self.card)
-        self.btn_confirm.setFixedHeight(50)
+        button_row.setSpacing(16)
+        self.btn_confirm = ComicButton(tr("reminder_confirm"), True, self.card)
+        self.btn_confirm.setFixedHeight(52)
         self.btn_confirm.clicked.connect(self.close_with_animation)
-        self.btn_snooze = button("", "ghost", "timer", self.card)
-        self.btn_snooze.setFixedHeight(50)
+        self.btn_snooze = ComicButton("", False, self.card)
+        self.btn_snooze.setFixedHeight(52)
         self.btn_snooze.clicked.connect(self._on_snooze)
         button_row.addWidget(self.btn_confirm, 1)
         button_row.addWidget(self.btn_snooze, 1)
@@ -210,16 +214,24 @@ class FullscreenPopup(QWidget):
     # 配置
     # ------------------------------------------------------------------ #
     def apply_config(self) -> None:
-        """根据最新配置刷新外观与文案。"""
+        """根据最新配置刷新外观与文案（含皮肤）。"""
         appearance = self._cfg.get("appearance", {}) or {}
         reminder = self._cfg.get("reminder", {}) or {}
+        skin_obj = get_skin(appearance.get("skin"))
+        comic = skin_obj.key != "glass"
 
         theme = popup_theme(str(appearance.get("theme") or "aurora"))
         self.background.set_theme(theme)
-        self.background.set_mode(str(appearance.get("animation") or "aurora"))
+        self.background.set_skin(skin_obj.key, skin_obj.accent_2, skin_obj.dot_color)
+        if not comic:
+            self.background.set_mode(str(appearance.get("animation") or "aurora"))
+        self.confetti.set_comic_outline(comic)
 
         bg_type = str(appearance.get("background_type") or "theme")
-        if bg_type == "image":
+        if comic:
+            self.background.set_image(None)
+            self.background.set_solid_color(None)
+        elif bg_type == "image":
             path = str(appearance.get("background_image") or "")
             from PyQt6.QtGui import QPixmap
 
@@ -240,35 +252,114 @@ class FullscreenPopup(QWidget):
         accent = str(appearance.get("accent_color") or theme.accent)
         family = str(appearance.get("font_family") or "Microsoft YaHei UI")
 
-        self.card.setStyleSheet(
-            f"QFrame#PopupCard {{ background: rgba(13, 20, 38, 0.72);"
-            f" border: 1px solid {BORDER_STRONG}; border-radius: {RADIUS_XL}px; }}"
-            f"QFrame#PopupCard QLabel {{ background: transparent; border: none; }}"
-        )
-        self.title_label.setText(str(reminder.get("title") or ""))
+        # ---- 卡片 ----
+        if comic:
+            self.card.setStyleSheet(
+                f"QFrame#PopupCard {{ background: {skin_obj.card_bg};"
+                f" border: {skin_obj.border_width}px solid {skin_obj.border};"
+                f" border-radius: {skin_obj.radius}px; }}"
+                f"QFrame#PopupCard QLabel {{ background: transparent; border: none; }}"
+            )
+            self.card_holder.setGraphicsEffect(
+                hard_shadow_effect(self.card_holder, skin_obj.shadow_offset, skin_obj.border)
+            )
+        else:
+            self.card.setStyleSheet(
+                f"QFrame#PopupCard {{ background: rgba(13, 20, 38, 0.72);"
+                f" border: 1px solid {BORDER_STRONG}; border-radius: {RADIUS_XL}px; }}"
+                f"QFrame#PopupCard QLabel {{ background: transparent; border: none; }}"
+            )
+            from PyQt6.QtWidgets import QGraphicsDropShadowEffect
+
+            shadow = QGraphicsDropShadowEffect(self.card_holder)
+            shadow.setBlurRadius(70)
+            shadow.setColor(QColor(0, 0, 0, 170))
+            shadow.setOffset(0, 24)
+            self.card_holder.setGraphicsEffect(shadow)
+
+        # ---- 文案 ----
+        self.title_bubble.set_text(str(reminder.get("title") or ""))
         title_font = QFont(family, int(appearance.get("title_size", 44) or 44), QFont.Weight.Bold)
-        self.title_label.setFont(title_font)
-        self.title_label.setStyleSheet(
-            f"color: {appearance.get('title_color', '#FFFFFF')}; background: transparent;"
-        )
+        self.title_bubble.set_font(title_font)
+        if skin_obj.bubble:
+            self.title_bubble.set_style(skin_obj.accent_2, skin_obj.border,
+                                        skin_obj.border_width, 18)
+            self.title_bubble.set_color(skin_obj.text)
+        else:
+            self.title_bubble.set_style("transparent", "transparent", 0, 0)
+            self.title_bubble.set_color(str(appearance.get("title_color", "#FFFFFF")))
+
         self.subtitle_label.setText(str(reminder.get("subtitle") or ""))
         sub_font = QFont(family, int(appearance.get("subtitle_size", 18) or 18))
         self.subtitle_label.setFont(sub_font)
-        self.subtitle_label.setStyleSheet(
-            f"color: {appearance.get('subtitle_color', '#CBD5E1')}; background: transparent;"
-        )
-        self.time_label.setStyleSheet(f"color: {TEXT}; font-size: 54px; font-weight: 700;")
-        self.badge_icon.setPixmap(icon_pixmap("bell", accent, 16))
+        sub_color = skin_obj.text_dim if comic else str(appearance.get("subtitle_color", "#CBD5E1"))
+        self.subtitle_label.setStyleSheet(f"color: {sub_color}; background: transparent;")
 
+        # ---- 时钟 ----
+        if comic:
+            self.time_label.setStyleSheet(
+                f"color: {skin_obj.text}; font-size: 50px; font-weight: 800;"
+                f" background: {skin_obj.accent_2}; border: {skin_obj.border_width}px solid {skin_obj.border};"
+                f" border-radius: 10px; padding: 2px 14px;"
+            )
+            self.sec_label.setStyleSheet(
+                f"color: {skin_obj.text}; font-size: 22px; font-weight: 800;"
+            )
+            self.ring.set_colors(skin_obj.accent, skin_obj.accent_2)
+            self.ring.set_text_color(skin_obj.text)
+            self.ring.set_track_color("rgba(0, 0, 0, 0.14)")
+        else:
+            self.time_label.setStyleSheet(f"color: {TEXT}; font-size: 54px; font-weight: 700;")
+            self.sec_label.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 22px; font-weight: 600;")
+            self.ring.set_colors("#5B8CFF", "#22D3EE")
+            self.ring.set_text_color(TEXT)
+            self.ring.set_track_color("rgba(255, 255, 255, 26)")
+
+        dim_color = skin_obj.text_dim if comic else TEXT_DIM
+        faint_color = skin_obj.text_faint if comic else TEXT_FAINT
+        self.date_label.setStyleSheet(f"color: {dim_color}; font-size: 13px;")
+        self.badge_text.setStyleSheet(
+            f"color: {dim_color}; font-size: 12px; font-weight: 700; letter-spacing: 1px;"
+        )
+        self.progress_caption.setStyleSheet(f"color: {faint_color}; font-size: 12px;")
+        self.progress_value.setStyleSheet(f"color: {dim_color}; font-size: 12px; font-weight: 700;")
+        self.hint_label.setStyleSheet(f"color: {faint_color}; font-size: 12px;")
+        self.badge_icon.setPixmap(icon_pixmap("bell", accent if not comic else skin_obj.accent, 16))
+
+        # ---- 按钮 ----
         snooze = int(reminder.get("snooze_minutes", 5) or 5)
         self.btn_snooze.setText(tr("reminder_later", minutes=snooze))
         self._snooze_minutes = snooze
+        if comic:
+            self.btn_confirm.set_colors(skin_obj.accent, skin_obj.on_accent,
+                                        skin_obj.border, 3, 5)
+            self.btn_snooze.set_colors("#FFFFFF", skin_obj.text, skin_obj.border, 3, 5)
+        else:
+            self.btn_confirm.set_soft("#5B8CFF", "#22D3EE", "#FFFFFF", 12)
+            self.btn_snooze.set_soft("#1D2947", "#1D2947", "#E8EEF9", 12)
 
         show_clock = bool(reminder.get("show_clock", True))
         self.time_label.setVisible(show_clock)
         self.sec_label.setVisible(show_clock)
         self.date_label.setVisible(show_clock)
         self.ring.setVisible(show_clock)
+
+        # ---- 进度条 ----
+        if comic:
+            self.progress_bar.setFixedHeight(14)
+            self.progress_bar.setStyleSheet(
+                f"background: #FFFFFF; border: 2px solid {skin_obj.border}; border-radius: 7px;"
+            )
+            self.progress_fill.setStyleSheet(
+                f"background: {skin_obj.accent}; border-radius: 5px;"
+            )
+        else:
+            self.progress_bar.setFixedHeight(6)
+            self.progress_bar.setStyleSheet("background: rgba(255,255,255,0.10); border-radius: 3px;")
+            self.progress_fill.setStyleSheet(
+                "background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #5B8CFF, stop:1 #22D3EE);"
+                " border-radius: 3px;"
+            )
 
         self._update_progress()
         self._update_clock()
@@ -284,8 +375,9 @@ class FullscreenPopup(QWidget):
         self.ring.setValue(progress)
         self.ring.setText(f"{int(round(progress * 100))}%")
         self.progress_value.setText(f"{int(round(progress * 100))}%")
-        width = max(1, int(self.progress_bar.width() * progress))
-        self.progress_fill.setGeometry(0, 0, width, self.progress_bar.height())
+        inner_w = max(1, self.progress_bar.width() - 4)
+        inner_h = max(1, self.progress_bar.height() - 4)
+        self.progress_fill.setGeometry(2, 2, max(1, int(inner_w * progress)), inner_h)
 
     # ------------------------------------------------------------------ #
     # 展示 / 关闭

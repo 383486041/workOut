@@ -55,6 +55,9 @@ class WorkOutApp:
 
         self.config = ConfigStore()
         set_language(str(self.config.get("system.language") or "zh_CN"))
+        from app.ui.skins import skin as get_skin
+
+        self.app.setStyleSheet(build_qss(get_skin(self.config.get("appearance.skin"))))
 
         self.toasts = ToastManager()
         self.scheduler = ReminderScheduler(self.config)
@@ -184,6 +187,10 @@ class WorkOutApp:
                 self.widget.hide()
         if key.startswith("appearance.") or key.startswith("reminder.") or key == "*":
             self.popup.apply_config()
+        if key.startswith("appearance.skin") or key == "*":
+            from app.ui.skins import skin as get_skin
+
+            self.app.setStyleSheet(build_qss(get_skin(self.config.get("appearance.skin"))))
         if key.startswith("system.language") or key == "*":
             set_language(str(self.config.get("system.language") or "zh_CN"))
         if key.startswith("link.") or key == "*":

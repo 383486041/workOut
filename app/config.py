@@ -40,6 +40,7 @@ DEFAULTS: Dict[str, Any] = {
         "paused": False,
     },
     "appearance": {
+        "skin": "glass",               # 见 app/ui/skins.py SKINS（glass / comic / manga / pop）
         "theme": "aurora",             # 见 app/ui/theme.py POPUP_THEMES
         "animation": "aurora",         # aurora | particles | minimal
         "confetti": True,

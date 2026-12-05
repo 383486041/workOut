@@ -97,8 +97,22 @@ class AnimatedBackground(QWidget):
         self.update()
 
     def set_mode(self, mode: str) -> None:
-        self._mode = mode if mode in ("aurora", "particles", "stars", "ink", "minimal") else "aurora"
+        self._mode = mode if mode in (
+            "aurora", "particles", "stars", "ink", "minimal",
+            "speedlines", "screentone", "pop",
+        ) else "aurora"
         self._rebuild()
+        self.update()
+
+    def set_skin(self, skin_key: str, accent: str = "#FFD60A", dot_color: str = "#111111") -> None:
+        """切换皮肤背景（漫画风皮肤使用 speedlines / screentone / pop）。"""
+        self._skin_key = skin_key
+        self._skin_accent = accent
+        self._skin_dot = dot_color
+        if skin_key in ("comic", "manga", "pop"):
+            self._mode = {"comic": "speedlines", "manga": "screentone", "pop": "pop"}[skin_key]
+        elif self._mode in ("speedlines", "screentone", "pop"):
+            self._mode = "aurora"
         self.update()
 
     def set_image(self, pixmap) -> None:  # noqa: ANN001
@@ -111,6 +125,11 @@ class AnimatedBackground(QWidget):
 
     def set_solid_color(self, color: str) -> None:
         self._solid = color
+        self.update()
+
+    def set_comic_outline(self, enabled: bool) -> None:
+        """彩带是否带漫画描边。"""
+        self._outline = bool(enabled)
         self.update()
 
     def _rebuild(self) -> None:
@@ -223,6 +242,15 @@ class AnimatedBackground(QWidget):
             self._paint_stars(painter, w, h)
         elif self._mode == "ink":
             self._paint_ink(painter, w, h)
+        elif self._mode in ("speedlines", "screentone", "pop"):
+            from app.ui.skins import paint_comic_background
+
+            paint_comic_background(
+                painter, w, h, self._mode,
+                getattr(self, "_skin_accent", "#FFD60A"),
+                getattr(self, "_skin_dot", "#111111"),
+                self._time,
+            )
 
         self._paint_vignette(painter, w, h)
         painter.end()
@@ -377,6 +405,11 @@ class ConfettiOverlay(QWidget):
         self._timer.stop()
         self.update()
 
+    def set_comic_outline(self, enabled: bool) -> None:
+        """彩带是否带漫画描边（漫画皮肤下开启）。"""
+        self._outline = bool(enabled)
+        self.update()
+
     def _tick(self) -> None:
         alive: List[ConfettiPiece] = []
         for piece in self._pieces:
@@ -400,12 +433,17 @@ class ConfettiOverlay(QWidget):
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
+        outline = getattr(self, "_outline", False)
         for piece in self._pieces:
             alpha = max(0.0, min(1.0, piece.life / 1.2))
             color = QColor(piece.color)
             color.setAlpha(int(alpha * 235))
             painter.setBrush(QBrush(color))
+            if outline:
+                pen = QPen(QColor(17, 17, 17, int(alpha * 255)), 2.2)
+                painter.setPen(pen)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
             painter.save()
             painter.translate(piece.x, piece.y)
             painter.rotate(piece.angle)

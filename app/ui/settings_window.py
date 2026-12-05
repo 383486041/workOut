@@ -29,6 +29,7 @@ from app.ui.components import (
 )
 from app.ui.icons import icon
 from app.ui.safe import safe_paint
+from app.ui.skins import GLASS
 from app.ui.theme import (
     ACCENT,
     BG,
@@ -128,7 +129,10 @@ class SettingsWindow(QWidget):
         self.setWindowTitle(f"{tr('app_name')} · {tr('tray_open')}")
         self.resize(1120, 740)
         self.setMinimumSize(960, 620)
-        self.setStyleSheet(build_qss())
+        from app.ui.skins import skin as get_skin
+
+        self._skin = get_skin(config.get("appearance.skin"))
+        self.setStyleSheet(build_qss(self._skin))
 
         self.ctx = PageContext(
             config=config,
@@ -311,6 +315,51 @@ class SettingsWindow(QWidget):
             self.ctx.link.notification.connect(lambda t, b: self.ctx.notify(t, b, "link"))
         self.switch_page("dashboard")
         self._on_link_state(self.ctx.link.state if self.ctx.link else "idle")
+        self._apply_skin_chrome(self._skin)
+
+    def _apply_skin_chrome(self, skin_obj) -> None:  # noqa: ANN001
+        """皮肤变化时同步窗口自身的配色（标题栏、侧栏、背景）。"""
+        from app.ui.skins import hard_shadow_effect
+
+        self.frame.setStyleSheet(
+            f"QFrame#Root {{ background: {skin_obj.bg}; border: {skin_obj.border_width}px solid {skin_obj.border};"
+            f" border-radius: {16 if skin_obj.key == 'glass' else 10}px; }}"
+        )
+        self.sidebar.setObjectName("Sidebar")
+        self.sidebar.setStyleSheet(
+            f"QFrame#Sidebar {{ background: {skin_obj.surface}; border: none;"
+            f" border-right: {skin_obj.border_width}px solid {skin_obj.border};"
+            f" border-bottom-left-radius: {16 if skin_obj.key == 'glass' else 10}px; }}"
+        )
+        self.status_card.setObjectName("StatusCard")
+        self.status_card.setStyleSheet(
+            f"QFrame#StatusCard {{ background: {skin_obj.surface_2};"
+            f" border: {max(1, skin_obj.border_width - 1)}px solid {skin_obj.border};"
+            f" border-radius: 12px; }}"
+        )
+        self.title_bar.title_label.setStyleSheet(
+            f"color: {skin_obj.text_dim}; font-size: 12px; font-weight: 700;"
+        )
+        self.autosave_label.setStyleSheet(f"color: {skin_obj.text_faint}; font-size: 11px;")
+        self.status_title.setStyleSheet(f"color: {skin_obj.text}; font-size: 12px; font-weight: 700;")
+        self.status_detail.setStyleSheet(f"color: {skin_obj.text_faint}; font-size: 11px;")
+        self.page_title.setStyleSheet(f"color: {skin_obj.text}; font-size: 26px; font-weight: 800;")
+        self.page_subtitle.setStyleSheet(f"color: {skin_obj.text_dim}; font-size: 12px;")
+        for btn in self.nav_buttons.values():
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    text-align: left; padding-left: 16px; border: none; border-radius: 10px;
+                    background: transparent; color: {skin_obj.text_dim}; font-size: 13px; font-weight: 600;
+                }}
+                QPushButton:hover {{ background: {skin_obj.surface_3}; color: {skin_obj.text}; }}
+                QPushButton:checked {{
+                    background: {skin_obj.accent}; color: {skin_obj.on_accent}; font-weight: 800;
+                }}
+            """)
+        if skin_obj.hard_shadow:
+            self.frame.setGraphicsEffect(hard_shadow_effect(self.frame, (0, 0), skin_obj.border))
+        else:
+            self.frame.setGraphicsEffect(None)
 
     # ------------------------------------------------------------------ #
     def switch_page(self, key: str) -> None:
@@ -345,6 +394,13 @@ class SettingsWindow(QWidget):
     # ------------------------------------------------------------------ #
     def apply_changes(self) -> None:
         """配置变更后刷新各组件（由页面在写入配置后调用）。"""
+        from app.ui.skins import skin as get_skin
+
+        skin_obj = get_skin(self._cfg.get("appearance.skin"))
+        if skin_obj.key != getattr(self, "_skin", None) and skin_obj.key is not None:
+            self._skin = skin_obj
+            self.setStyleSheet(build_qss(skin_obj))
+            self._apply_skin_chrome(skin_obj)
         if self.ctx.tray is not None:
             try:
                 self.ctx.tray.sync_all()
@@ -374,7 +430,9 @@ class SettingsWindow(QWidget):
 
     def _on_link_state(self, state: str) -> None:
         color = status_color(state)
-        self.status_dot.setStyleSheet(f"background: {color}; border-radius: 4px;")
+        self.status_dot.setStyleSheet(
+            f"background: {color}; border-radius: 4px; border: 1px solid {getattr(self, '_skin', GLASS).border};"
+        )
         text = {
             "idle": tr("link_status_idle"),
             "waiting": tr("link_status_waiting"),
@@ -410,9 +468,24 @@ class SettingsWindow(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: ANN001
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        skin_obj = getattr(self, "_skin", None)
+        radius = 16 if skin_obj is None or skin_obj.key == "glass" else 10
         path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect().adjusted(0, 0, -1, -1)), 16, 16)
-        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
-        painter.setBrush(QColor(BG))
-        painter.drawPath(path)
+        path.addRoundedRect(QRectF(self.rect().adjusted(0, 0, -1, -1)), radius, radius)
+        if skin_obj is not None and skin_obj.key != "glass":
+            painter.setPen(QPen(QColor(skin_obj.border), skin_obj.border_width))
+            painter.setBrush(QColor(skin_obj.bg))
+            painter.drawPath(path)
+            # 网点底纹
+            painter.save()
+            painter.setClipPath(path, Qt.ClipOperation.IntersectClip)
+            from app.ui.skins import draw_halftone
+
+            draw_halftone(painter, QRectF(self.rect()), skin_obj.dot_color,
+                          spacing=22, max_radius=5, angle=0.4, alpha=16)
+            painter.restore()
+        else:
+            painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+            painter.setBrush(QColor(BG))
+            painter.drawPath(path)
         painter.end()

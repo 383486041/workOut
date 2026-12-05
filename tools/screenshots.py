@@ -144,6 +144,16 @@ def main(out_dir: str) -> int:
     widget_page.verticalScrollBar().setValue(widget_page.verticalScrollBar().maximum())
     pump(app, 6)
     save(window, "settings-widget-themes.png")
+
+    # 漫画皮肤下的设置中心
+    for skin_key in ("comic", "manga", "pop"):
+        config.set("appearance.skin", skin_key, notify=False)
+        window.apply_changes()
+        window.switch_page("appearance")
+        pump(app, 8)
+        save(window, f"settings-{skin_key}.png")
+    config.set("appearance.skin", "glass", notify=False)
+    window.apply_changes()
     window.hide()
 
     # ---- 全屏提醒 ---------------------------------------------------------- #
@@ -151,6 +161,7 @@ def main(out_dir: str) -> int:
     popup = FullscreenPopup(config, scheduler)
     for theme, mode in (("aurora", "aurora"), ("sunset", "aurora"), ("midnight", "particles"),
                         ("forest", "aurora"), ("galaxy", "stars"), ("ink", "ink")):
+        config.set("appearance.skin", "glass", notify=False)
         config.set("appearance.theme", theme, notify=False)
         config.set("appearance.animation", mode, notify=False)
         popup.apply_config()
@@ -162,11 +173,31 @@ def main(out_dir: str) -> int:
         save(popup, f"popup-{theme}.png")
         popup.close_with_animation()
         pump(app, 10)
+    for skin_key in ("comic", "manga", "pop"):
+        config.set("appearance.skin", skin_key, notify=False)
+        popup.apply_config()
+        popup.trigger()
+        pump(app, 20)
+        popup.resize(1600, 900)
+        popup.setWindowOpacity(1.0)
+        pump(app, 10)
+        save(popup, f"popup-{skin_key}.png")
+        popup.close_with_animation()
+        pump(app, 10)
+    config.set("appearance.skin", "glass", notify=False)
     config.set("appearance.animation", "aurora", notify=False)
 
     # ---- 桌面挂件 ---------------------------------------------------------- #
     print("widget…")
     widget = DesktopWidget(config, scheduler, weather)
+    for skin_key in ("comic", "manga", "pop"):
+        config.set("appearance.skin", skin_key, notify=False)
+        widget.apply_config()
+        widget.refresh()
+        pump(app, 4)
+        save(widget, f"widget-{skin_key}.png")
+    config.set("appearance.skin", "glass", notify=False)
+    widget.apply_config()
     for theme in ("afternoon", "evening", "night", "rain", "hot", "cold", "morning", "noon"):
         config.set("widget.theme", theme, notify=False)
         widget.apply_config()

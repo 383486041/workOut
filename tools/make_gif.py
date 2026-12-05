@@ -14,7 +14,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "docs", "assets")
-SOURCES = ["popup-aurora.png", "popup-sunset.png", "popup-galaxy.png", "popup-ink.png"]
+SOURCES = ["popup-aurora.png", "popup-comic.png", "popup-galaxy.png", "popup-pop.png"]
 HOLD_MS = 1400      # 每张图停留
 FADE_STEPS = 5      # 交叉淡入步数
 FADE_MS = 90

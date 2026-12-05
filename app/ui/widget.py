@@ -33,12 +33,25 @@ from app.config import ConfigStore
 from app.i18n import tr
 from app.ui.assets import PET_THEMES, pet_pixmap
 from app.ui.safe import safe_paint
+from app.ui.skins import draw_halftone, draw_outlined_text
+from app.ui.skins import skin as get_skin
 from app.ui.theme import ACCENT, ACCENT_2, SUCCESS
 
 BASE_W = 260
 BASE_H = 212
 COMPACT_W = 188
 COMPACT_H = 64
+
+COMIC_FUR = {
+    "morning": "#FF9F43",
+    "noon": "#F6C177",
+    "afternoon": "#FF8A3D",
+    "evening": "#FF6B6B",
+    "night": "#6C7BD9",
+    "rain": "#5BB5A2",
+    "cold": "#9AA7BD",
+    "hot": "#FF7A45",
+}
 
 # 各装扮在 260×212 基准尺寸下的铭牌安全区（避开插画中的挂钟/咖啡杯/围巾等元素）
 THEME_BOUNDS = {
@@ -138,6 +151,7 @@ class DesktopWidget(QWidget):
         widget_cfg = self._cfg.get("widget", {}) or {}
         self._scale = float(widget_cfg.get("scale", 1.0) or 1.0)
         self._compact = bool(widget_cfg.get("compact", False))
+        self._skin = get_skin((self._cfg.get("appearance", {}) or {}).get("skin"))
         self.setWindowOpacity(float(widget_cfg.get("opacity", 0.96) or 0.96))
 
         flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
@@ -224,11 +238,205 @@ class DesktopWidget(QWidget):
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         painter.translate(0, -3.0 * self._hover_anim)
-        if getattr(self, "_compact", False):
+        skin_obj = getattr(self, "_skin", None)
+        if skin_obj is not None and skin_obj.key != "glass":
+            self._paint_comic(painter, skin_obj)
+        elif getattr(self, "_compact", False):
             self._paint_compact(painter)
         else:
             self._paint_full(painter)
         painter.end()
+
+    # ------------------------------------------------------------------ #
+    # 漫画皮肤：矢量卡通猫 + 分镜铭牌
+    # ------------------------------------------------------------------ #
+    def _paint_comic(self, painter: QPainter, skin_obj) -> None:  # noqa: ANN001
+        w, h = self.width(), self.height()
+        s = self._scale
+        bw = max(2.0, skin_obj.border_width * s * 0.75)
+        radius = 14 * s
+
+        if getattr(self, "_compact", False):
+            self._paint_comic_compact(painter, skin_obj)
+            return
+
+        # 硬投影 + 面板
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(QColor(skin_obj.border)))
+        painter.drawRoundedRect(QRectF(6 * s, 6 * s, w - 6 * s, h - 6 * s), radius, radius)
+        painter.setBrush(QBrush(QColor(skin_obj.surface)))
+        painter.setPen(QPen(QColor(skin_obj.border), bw))
+        painter.drawRoundedRect(QRectF(bw / 2, bw / 2, w - bw - 6 * s, h - bw - 6 * s), radius, radius)
+
+        # 网点底纹
+        inner = QRectF(bw, bw, w - bw - 6 * s, h - bw - 6 * s)
+        painter.save()
+        clip = QPainterPath()
+        clip.addRoundedRect(inner, radius, radius)
+        painter.setClipPath(clip, Qt.ClipOperation.IntersectClip)
+        draw_halftone(
+            painter, inner, skin_obj.dot_color, spacing=13 * s, max_radius=3.6 * s,
+            angle=0.4, alpha=26,
+            falloff=lambda x, y: 0.25 + 0.75 * min(1.0, y / max(1.0, h)),
+        )
+        painter.restore()
+
+        # ---- 卡通猫 ----
+        fur = QColor(COMIC_FUR.get(self._theme, "#FF9F43"))
+        outline = QPen(QColor(skin_obj.border), bw)
+        outline.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        cx, cy = w / 2.0, 66 * s
+        rx, ry = 44 * s, 36 * s
+
+        # 身体（面包 loaf）
+        body = QPainterPath()
+        body.addRoundedRect(QRectF(cx - 56 * s, cy + 12 * s, 112 * s, 44 * s), 22 * s, 22 * s)
+        painter.setPen(outline)
+        painter.setBrush(QBrush(fur))
+        painter.drawPath(body)
+        # 尾巴
+        tail = QPainterPath()
+        tail.moveTo(cx + 50 * s, cy + 44 * s)
+        tail.quadTo(cx + 78 * s, cy + 30 * s, cx + 66 * s, cy + 4 * s)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(skin_obj.border), bw * 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawPath(tail)
+        painter.setPen(outline)
+
+        # 耳朵
+        for sign in (-1, 1):
+            ear = QPainterPath()
+            ear.moveTo(cx + sign * 18 * s, cy - ry * 0.72)
+            ear.lineTo(cx + sign * 40 * s, cy - ry * 1.28)
+            ear.lineTo(cx + sign * 42 * s, cy - ry * 0.30)
+            ear.closeSubpath()
+            painter.setBrush(QBrush(fur))
+            painter.drawPath(ear)
+
+        # 头
+        head = QRectF(cx - rx, cy - ry, rx * 2, ry * 2)
+        painter.setBrush(QBrush(fur))
+        painter.drawEllipse(head)
+
+        # 肚皮/下巴浅色
+        belly = QRectF(cx - 26 * s, cy + 2 * s, 52 * s, 30 * s)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(QColor("#FFF7EC")))
+        painter.drawEllipse(belly)
+
+        # 腮红
+        painter.setBrush(QBrush(QColor(255, 107, 129, 130)))
+        painter.drawEllipse(QRectF(cx - 34 * s, cy - 2 * s, 14 * s, 9 * s))
+        painter.drawEllipse(QRectF(cx + 20 * s, cy - 2 * s, 14 * s, 9 * s))
+
+        # 眼睛（眯眼笑）
+        eye_pen = QPen(QColor(skin_obj.border), bw * 1.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        painter.setPen(eye_pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for sign in (-1, 1):
+            arc = QRectF(cx + sign * 18 * s - 9 * s, cy - 14 * s, 18 * s, 14 * s)
+            painter.drawArc(arc, 20 * 16, 140 * 16)
+
+        # 鼻子 + 嘴
+        nose = QPainterPath()
+        nose.moveTo(cx - 5 * s, cy - 2 * s)
+        nose.lineTo(cx + 5 * s, cy - 2 * s)
+        nose.lineTo(cx, cy + 4 * s)
+        nose.closeSubpath()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(QColor("#FF6B81")))
+        painter.drawPath(nose)
+        painter.setPen(QPen(QColor(skin_obj.border), bw * 0.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(QPointF(cx, cy + 4 * s), QPointF(cx, cy + 8 * s))
+        painter.drawArc(QRectF(cx - 9 * s, cy + 2 * s, 9 * s, 9 * s), 270 * 16, 90 * 16)
+        painter.drawArc(QRectF(cx, cy + 2 * s, 9 * s, 9 * s), 180 * 16, 90 * 16)
+
+        # 胡须
+        whisker = QPen(QColor(skin_obj.border), max(1.0, bw * 0.5), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        painter.setPen(whisker)
+        for sign in (-1, 1):
+            for dy in (-4, 0, 4):
+                painter.drawLine(QPointF(cx + sign * 26 * s, cy + (2 + dy) * s),
+                                 QPointF(cx + sign * 50 * s, cy + (dy * 1.6) * s))
+
+        # ---- 分镜铭牌 ----
+        plaque = QRectF(14 * s, 118 * s, w - 28 * s - 6 * s, 80 * s)
+        painter.setPen(QPen(QColor(skin_obj.border), bw))
+        painter.setBrush(QBrush(QColor(skin_obj.accent_2)))
+        painter.drawRoundedRect(plaque, 8 * s, 8 * s)
+
+        font_weather = QFont("Microsoft YaHei UI", max(6, int(7 * s)))
+        font_weather.setBold(True)
+        painter.setFont(font_weather)
+        painter.setPen(QColor(skin_obj.text))
+        weather = self._weather_text or ""
+        painter.drawText(QRectF(plaque.left() + 8 * s, plaque.top() + 3 * s, plaque.width() - 16 * s, 14 * s),
+                         Qt.AlignmentFlag.AlignCenter, weather)
+
+        cd_font = QFont("Segoe UI", max(9, int(15 * s)), QFont.Weight.ExtraBold)
+        cd_rect = QRectF(plaque.left(), plaque.top() + 18 * s, plaque.width(), 26 * s)
+        draw_outlined_text(painter, cd_rect, self._countdown, cd_font,
+                           fill="#FFFFFF", stroke=skin_obj.border, stroke_width=4.0 * s)
+
+        bar_w = plaque.width() - 24 * s
+        bar_h = 7 * s
+        bar_x = plaque.center().x() - bar_w / 2.0
+        bar_y = plaque.top() + 48 * s
+        bar_rect = QRectF(bar_x, bar_y, bar_w, bar_h)
+        painter.setPen(QPen(QColor(skin_obj.border), max(1.5, bw * 0.6)))
+        painter.setBrush(QBrush(QColor("#FFFFFF")))
+        painter.drawRoundedRect(bar_rect, 3 * s, 3 * s)
+        if self._progress > 0.01:
+            fill = QRectF(bar_x, bar_y, bar_w * max(0.0, min(1.0, self._progress)), bar_h)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(QColor(skin_obj.accent)))
+            painter.drawRoundedRect(fill, 3 * s, 3 * s)
+
+        font_sub = QFont("Microsoft YaHei UI", max(6, int(7 * s)))
+        font_sub.setBold(True)
+        painter.setFont(font_sub)
+        painter.setPen(QColor(skin_obj.text))
+        if self._hover:
+            text = THEME_TIPS.get(self._theme, "保持好心情")
+        elif self._target_text:
+            short = self._sub_text.replace("距离下班 ", "余").replace("小时", "h").replace("分", "m")
+            text = f"目标 {self._target_text} · {short}"
+        else:
+            text = self._sub_text or "下班倒计时"
+        painter.drawText(QRectF(plaque.left() + 6 * s, plaque.top() + 58 * s, plaque.width() - 12 * s, 18 * s),
+                         Qt.AlignmentFlag.AlignCenter, text)
+
+        self._paint_link_dot(painter, QPointF(plaque.right() - 8 * s, plaque.top() + 8 * s))
+
+    def _paint_comic_compact(self, painter: QPainter, skin_obj) -> None:  # noqa: ANN001
+        w, h = self.width(), self.height()
+        s = self._scale
+        bw = max(2.0, skin_obj.border_width * s * 0.75)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(QColor(skin_obj.border)))
+        painter.drawRoundedRect(QRectF(4 * s, 4 * s, w - 4 * s, h - 4 * s), h / 2.4, h / 2.4)
+        painter.setBrush(QBrush(QColor(skin_obj.accent_2)))
+        painter.setPen(QPen(QColor(skin_obj.border), bw))
+        painter.drawRoundedRect(QRectF(bw / 2, bw / 2, w - bw - 4 * s, h - bw - 4 * s), h / 2.4, h / 2.4)
+
+        cd_font = QFont("Segoe UI", max(10, int(15 * s)), QFont.Weight.ExtraBold)
+        draw_outlined_text(painter, QRectF(14 * s, 4 * s, w - 28 * s, h * 0.62), self._countdown, cd_font,
+                           fill="#FFFFFF", stroke=skin_obj.border, stroke_width=4.0 * s)
+
+        bar_w = w - 44 * s
+        bar_h = 6 * s
+        bar_x = 22 * s
+        bar_y = h - 18 * s
+        painter.setPen(QPen(QColor(skin_obj.border), max(1.5, bw * 0.6)))
+        painter.setBrush(QBrush(QColor("#FFFFFF")))
+        painter.drawRoundedRect(QRectF(bar_x, bar_y, bar_w, bar_h), 3 * s, 3 * s)
+        if self._progress > 0.01:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(QColor(skin_obj.accent)))
+            painter.drawRoundedRect(
+                QRectF(bar_x, bar_y, bar_w * max(0.0, min(1.0, self._progress)), bar_h), 3 * s, 3 * s
+            )
+        self._paint_link_dot(painter, QPointF(w - 14 * s, 14 * s))
 
     def _paint_full(self, painter: QPainter) -> None:
         w, h = self.width(), self.height()

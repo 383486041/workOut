@@ -404,13 +404,27 @@ class ProgressRing(QWidget):
         self._text = text
         self.update()
 
+    def set_colors(self, start: str, end: str) -> None:
+        """自定义进度环渐变色（漫画皮肤用）。"""
+        self._start = start
+        self._end = end
+        self.update()
+
+    def set_text_color(self, color: str) -> None:
+        self._text_color = color
+        self.update()
+
+    def set_track_color(self, color: str) -> None:
+        self._track_color = color
+        self.update()
+
     @safe_paint
     def paintEvent(self, _event) -> None:  # noqa: ANN001
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = QRectF(self._thickness / 2.0, self._thickness / 2.0,
                       self.width() - self._thickness, self.height() - self._thickness)
-        base = QPen(QColor(255, 255, 255, 26))
+        base = QPen(QColor(getattr(self, "_track_color", "rgba(255, 255, 255, 26)")))
         base.setWidth(self._thickness)
         base.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(base)
@@ -418,8 +432,8 @@ class ProgressRing(QWidget):
 
         if self._value > 0.001:
             gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            gradient.setColorAt(0.0, QColor(ACCENT_GRADIENT[0]))
-            gradient.setColorAt(1.0, QColor(ACCENT_GRADIENT[1]))
+            gradient.setColorAt(0.0, QColor(getattr(self, "_start", ACCENT_GRADIENT[0])))
+            gradient.setColorAt(1.0, QColor(getattr(self, "_end", ACCENT_GRADIENT[1])))
             pen = QPen(QBrush(gradient), self._thickness)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(pen)
@@ -428,7 +442,7 @@ class ProgressRing(QWidget):
         if self._text:
             font = QFont("Microsoft YaHei UI", max(8, int(self.width() * 0.2)), QFont.Weight.Bold)
             painter.setFont(font)
-            painter.setPen(QColor(TEXT))
+            painter.setPen(QColor(getattr(self, "_text_color", TEXT)))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._text)
         painter.end()
 
