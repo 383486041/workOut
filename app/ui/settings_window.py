@@ -87,7 +87,9 @@ class NavButton(QPushButton):
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(42)
-        self.setIcon(icon(icon_name, TEXT_DIM, 18))
+        self._icon_color = TEXT_DIM
+        self._active_icon_color = "#FFFFFF"
+        self.setIcon(icon(icon_name, self._icon_color, 18))
         self.setStyleSheet(f"""
             QPushButton {{
                 text-align: left; padding-left: 16px; border: none; border-radius: 10px;
@@ -103,7 +105,14 @@ class NavButton(QPushButton):
 
     def set_active(self, active: bool) -> None:
         self.setChecked(active)
-        self.setIcon(icon(self.property("icon_name") or "info", "#FFFFFF" if active else TEXT_DIM, 18))
+        color = self._active_icon_color if active else self._icon_color
+        self.setIcon(icon(self.property("icon_name") or "info", color, 18))
+
+    def set_icon_colors(self, normal: str, active: str) -> None:
+        """皮肤切换时同步图标颜色。"""
+        self._icon_color = normal
+        self._active_icon_color = active
+        self.set_active(self.isChecked())
 
 
 class SettingsWindow(QWidget):
@@ -129,9 +138,11 @@ class SettingsWindow(QWidget):
         self.setWindowTitle(f"{tr('app_name')} · {tr('tray_open')}")
         self.resize(1120, 740)
         self.setMinimumSize(960, 620)
+        from app.ui import theme as theme_mod
         from app.ui.skins import skin as get_skin
 
         self._skin = get_skin(config.get("appearance.skin"))
+        theme_mod.apply_skin(self._skin)
         self.setStyleSheet(build_qss(self._skin))
 
         self.ctx = PageContext(
@@ -241,10 +252,10 @@ class SettingsWindow(QWidget):
         status_layout.addWidget(self.status_detail)
         sidebar_layout.addWidget(self.status_card)
 
-        version_label = QLabel(f"v{__version__}", self.sidebar)
-        version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        version_label.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 11px;")
-        sidebar_layout.addWidget(version_label)
+        self.version_label = QLabel(f"v{__version__}", self.sidebar)
+        self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.version_label.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 11px;")
+        sidebar_layout.addWidget(self.version_label)
 
         body.addWidget(self.sidebar)
 
@@ -348,6 +359,8 @@ class SettingsWindow(QWidget):
             self.brand_title.setStyleSheet(f"color: {skin_obj.text}; font-size: 17px; font-weight: 800;")
         if hasattr(self, "brand_tagline"):
             self.brand_tagline.setStyleSheet(f"color: {skin_obj.text_faint}; font-size: 11px;")
+        if hasattr(self, "version_label"):
+            self.version_label.setStyleSheet(f"color: {skin_obj.text_faint}; font-size: 11px;")
         self.page_subtitle.setStyleSheet(f"color: {skin_obj.text_dim}; font-size: 12px;")
         for btn in self.nav_buttons.values():
             btn.setStyleSheet(f"""
@@ -360,6 +373,7 @@ class SettingsWindow(QWidget):
                     background: {skin_obj.accent}; color: {skin_obj.on_accent}; font-weight: 800;
                 }}
             """)
+            btn.set_icon_colors(skin_obj.text_dim, skin_obj.on_accent)
         if skin_obj.hard_shadow:
             self.frame.setGraphicsEffect(hard_shadow_effect(self.frame, (0, 0), skin_obj.border))
         else:
@@ -398,12 +412,16 @@ class SettingsWindow(QWidget):
     # ------------------------------------------------------------------ #
     def apply_changes(self) -> None:
         """配置变更后刷新各组件（由页面在写入配置后调用）。"""
+        from app.ui import theme as theme_mod
         from app.ui.skins import skin as get_skin
 
         skin_obj = get_skin(self._cfg.get("appearance.skin"))
-        if skin_obj.key != getattr(self, "_skin", None) and skin_obj.key is not None:
+        current = getattr(self, "_skin", None)
+        if current is None or skin_obj.key != current.key:
+            mapping = theme_mod.apply_skin(skin_obj)
             self._skin = skin_obj
             self.setStyleSheet(build_qss(skin_obj))
+            theme_mod.restyle_widgets(self, mapping)
             self._apply_skin_chrome(skin_obj)
         if self.ctx.tray is not None:
             try:
@@ -425,7 +443,8 @@ class SettingsWindow(QWidget):
 
     def _flash_autosave(self) -> None:
         self.autosave_label.setStyleSheet("color: #34D399; font-size: 11px;")
-        QTimer.singleShot(1200, lambda: self.autosave_label.setStyleSheet(f"color: {TEXT_FAINT}; font-size: 11px;"))
+        faint = getattr(self, "_skin", GLASS).text_faint
+        QTimer.singleShot(1200, lambda: self.autosave_label.setStyleSheet(f"color: {faint}; font-size: 11px;"))
 
     def _tick(self) -> None:
         page = self.stack.currentWidget()

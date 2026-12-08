@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import re
+import sys
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
@@ -72,6 +74,116 @@ def app_font(size: int = 13, weight: QFont.Weight = QFont.Weight.Normal) -> QFon
     font.setWeight(weight)
     font.setStyleHint(QFont.StyleHint.SansSerif)
     return font
+
+
+# --------------------------------------------------------------------------- #
+# 皮肤色板：把 Skin 映射成全局基础色，并支持运行时切换
+# --------------------------------------------------------------------------- #
+PALETTE_KEYS = (
+    "BG_DEEP", "BG", "SURFACE", "SURFACE_2", "SURFACE_3",
+    "BORDER", "BORDER_STRONG",
+    "TEXT", "TEXT_DIM", "TEXT_FAINT",
+    "ACCENT", "ACCENT_2", "SUCCESS", "WARNING", "DANGER",
+)
+
+
+def skin_palette(skin_obj) -> Dict[str, str]:  # noqa: ANN001
+    """由皮肤推导整套基础色板。"""
+    light = bool(getattr(skin_obj, "is_light", False))
+    border = str(skin_obj.border)
+    if border.startswith("rgba"):
+        strong = "rgba(0, 0, 0, 0.16)" if light else "rgba(255, 255, 255, 0.16)"
+    else:
+        strong = mix(border, skin_obj.text, 0.28).name()
+    return {
+        "BG_DEEP": QColor(skin_obj.bg).darker(140).name(),
+        "BG": skin_obj.bg,
+        "SURFACE": skin_obj.surface,
+        "SURFACE_2": skin_obj.surface_2,
+        "SURFACE_3": skin_obj.surface_3,
+        "BORDER": border,
+        "BORDER_STRONG": strong,
+        "TEXT": skin_obj.text,
+        "TEXT_DIM": skin_obj.text_dim,
+        "TEXT_FAINT": skin_obj.text_faint,
+        "ACCENT": skin_obj.accent,
+        "ACCENT_2": skin_obj.accent_2,
+        "SUCCESS": "#059669" if light else "#34D399",
+        "WARNING": "#D97706" if light else "#FBBF24",
+        "DANGER": "#DC2626" if light else "#F87171",
+    }
+
+
+def apply_skin(skin_obj) -> Dict[str, str]:  # noqa: ANN001
+    """把皮肤色板写入全局常量，并同步所有已导入这些常量的模块。
+
+    返回 ``旧色 → 新色`` 映射，可交给 :func:`restyle_widgets` 重写已生成的内联样式表。
+    """
+    palette = skin_palette(skin_obj)
+    old = {key: globals().get(key) for key in PALETTE_KEYS}
+    old_gradient = globals().get("ACCENT_GRADIENT")
+    for key, value in palette.items():
+        globals()[key] = value
+    gradient = (palette["ACCENT"], palette["ACCENT_2"])
+    globals()["ACCENT_GRADIENT"] = gradient
+
+    for module in list(sys.modules.values()):
+        name = getattr(module, "__name__", "") or ""
+        if not name.startswith("app.") or module is sys.modules.get(__name__):
+            continue
+        for key in PALETTE_KEYS:
+            if hasattr(module, key) and getattr(module, key) == old.get(key):
+                try:
+                    setattr(module, key, palette[key])
+                except Exception:  # noqa: BLE001
+                    pass
+        if hasattr(module, "ACCENT_GRADIENT") and module.ACCENT_GRADIENT == old_gradient:
+            try:
+                module.ACCENT_GRADIENT = gradient
+            except Exception:  # noqa: BLE001
+                pass
+
+    mapping: Dict[str, str] = {}
+    for key in PALETTE_KEYS:
+        before, after = str(old.get(key) or ""), str(palette[key])
+        if before and before.lower() != after.lower():
+            mapping[before] = after
+    return mapping
+
+
+def restyle_widgets(root, mapping: Dict[str, str]) -> None:  # noqa: ANN001
+    """用色板映射重写子树中的内联样式表与图标颜色，让皮肤切换即时生效。"""
+    if root is None or not mapping:
+        return
+    from PyQt6.QtWidgets import QWidget
+
+    from app.ui.icons import icon, icon_pixmap
+
+    lookup = {key.lower(): value for key, value in mapping.items()}
+    pattern = re.compile(
+        "|".join(re.escape(key) for key in sorted(mapping, key=len, reverse=True)),
+        re.IGNORECASE,
+    )
+    for widget in [root, *root.findChildren(QWidget)]:
+        css = widget.styleSheet()
+        if css:
+            new_css = pattern.sub(lambda match: lookup.get(match.group(0).lower(), match.group(0)), css)
+            if new_css != css:
+                widget.setStyleSheet(new_css)
+
+        name = widget.property("icon_name")
+        color = widget.property("icon_color")
+        if not name or not color:
+            continue
+        new_color = lookup.get(str(color).lower(), str(color))
+        if new_color == str(color):
+            continue
+        size = int(widget.property("icon_size") or 16)
+        widget.setProperty("icon_color", new_color)
+        if hasattr(widget, "setIcon"):
+            widget.setIcon(icon(str(name), new_color, size))
+        else:
+            widget.setPixmap(icon_pixmap(str(name), new_color, size))
 
 
 # --------------------------------------------------------------------------- #

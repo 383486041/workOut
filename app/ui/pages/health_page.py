@@ -23,7 +23,16 @@ from app.health import (
     format_ml,
 )
 from app.ui.body_art import BodyVessel, DrinkTimeline, MiniSparkline
-from app.ui.components import Card, ProgressRing, Row, Slider, Switch, button, icon_pixmap
+from app.ui.components import (
+    Card,
+    ProgressRing,
+    Row,
+    Slider,
+    Switch,
+    button,
+    icon_pixmap,
+    remember_icon,
+)
 from app.ui.pages import BasePage
 from app.ui.theme import ACCENT, ACCENT_2, SUCCESS, TEXT, TEXT_DIM, TEXT_FAINT, WARNING
 
@@ -152,6 +161,7 @@ class HealthPage(BasePage):
             title.setStyleSheet(f"color: {TEXT}; font-size: 13px; font-weight: 600;")
             icon_label = QLabel(box)
             icon_label.setPixmap(icon_pixmap(icon_name, TEXT_FAINT, 14))
+            remember_icon(icon_label, icon_name, TEXT_FAINT, 14)
             head = QHBoxLayout()
             head.setSpacing(6)
             head.addWidget(title)

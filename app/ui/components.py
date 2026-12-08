@@ -69,6 +69,13 @@ def label(text: str = "", cls: str = "", parent: Optional[QWidget] = None) -> QL
     return widget
 
 
+def remember_icon(widget: QWidget, name: str, color: str, size: int) -> None:
+    """记录图标元数据，皮肤切换时可按新色板重新着色。"""
+    widget.setProperty("icon_name", name)
+    widget.setProperty("icon_color", color)
+    widget.setProperty("icon_size", int(size))
+
+
 def icon_label(name: str, text: str = "", color: str = TEXT_DIM, size: int = 16,
                parent: Optional[QWidget] = None) -> QWidget:
     """图标 + 文字的横向组合。"""
@@ -78,6 +85,7 @@ def icon_label(name: str, text: str = "", color: str = TEXT_DIM, size: int = 16,
     layout.setSpacing(8)
     icon_widget = QLabel(container)
     icon_widget.setPixmap(icon_pixmap(name, color, size))
+    remember_icon(icon_widget, name, color, size)
     layout.addWidget(icon_widget)
     text_widget = QLabel(text, container)
     text_widget.setStyleSheet(f"color: {color};")
@@ -94,6 +102,7 @@ def button(text: str, cls: str = "", icon_name: str = "", parent: Optional[QWidg
     if icon_name:
         color = "#FFFFFF" if cls in ("primary",) else TEXT
         widget.setIcon(icon(icon_name, color, 16))
+        remember_icon(widget, icon_name, color, 16)
     widget.setCursor(Qt.CursorShape.PointingHandCursor)
     return widget
 
@@ -103,6 +112,7 @@ def icon_button(icon_name: str, tooltip: str = "", color: str = TEXT_DIM,
     widget = QPushButton(parent)
     widget.setProperty("cls", "icon")
     widget.setIcon(icon(icon_name, color, size))
+    remember_icon(widget, icon_name, color, size)
     widget.setFixedSize(32, 32)
     widget.setCursor(Qt.CursorShape.PointingHandCursor)
     if tooltip:
@@ -145,6 +155,7 @@ class Card(QFrame):
             if icon_name:
                 icon_widget = QLabel(self)
                 icon_widget.setPixmap(icon_pixmap(icon_name, ACCENT, 18))
+                remember_icon(icon_widget, icon_name, ACCENT, 18)
                 icon_widget.setFixedSize(22, 22)
                 icon_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 header.addWidget(icon_widget)
@@ -188,6 +199,7 @@ class Row(QWidget):
         if icon_name:
             icon_widget = QLabel(self)
             icon_widget.setPixmap(icon_pixmap(icon_name, icon_color, 16))
+            remember_icon(icon_widget, icon_name, icon_color, 16)
             icon_widget.setFixedSize(20, 20)
             icon_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(icon_widget)
@@ -496,6 +508,7 @@ class Toast(QFrame):
         layout.setSpacing(12)
         icon_widget = QLabel(self)
         icon_widget.setPixmap(icon_pixmap(icon_name, color, 20))
+        remember_icon(icon_widget, icon_name, color, 20)
         icon_widget.setFixedSize(24, 24)
         icon_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(icon_widget)
@@ -605,6 +618,7 @@ class TitleBar(QWidget):
         layout.addStretch(1)
         self.btn_min = icon_button("chevron-right", "最小化", TEXT_DIM, 16, self)
         self.btn_min.setIcon(icon("minus", TEXT_DIM, 16))
+        remember_icon(self.btn_min, "minus", TEXT_DIM, 16)
         self.btn_close = icon_button("x", "关闭", TEXT_DIM, 16, self)
         self.btn_min.clicked.connect(self.minimizeRequested.emit)
         self.btn_close.clicked.connect(self.closeRequested.emit)
@@ -641,6 +655,7 @@ class EmptyState(QWidget):
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon_widget = QLabel(self)
         icon_widget.setPixmap(icon_pixmap(icon_name, TEXT_FAINT, 30))
+        remember_icon(icon_widget, icon_name, TEXT_FAINT, 30)
         icon_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(icon_widget)
         title_label = QLabel(title, self)

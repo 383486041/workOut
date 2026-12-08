@@ -31,6 +31,7 @@ from app.ui.components import (
     Switch,
     button,
     icon_pixmap,
+    remember_icon,
     status_color,
 )
 from app.ui.pages import BasePage
@@ -216,6 +217,7 @@ class LinkPage(BasePage):
             self.side_buttons[side] = btn
         center = QLabel(card)
         center.setPixmap(icon_pixmap("monitor", ACCENT, 42))
+        remember_icon(center, "monitor", ACCENT, 42)
         center.setAlignment(Qt.AlignmentFlag.AlignCenter)
         grid.addWidget(center, 1, 1)
         card.add_layout(grid)
@@ -371,6 +373,7 @@ class LinkPage(BasePage):
         layout.setSpacing(10)
         icon_label = QLabel(row)
         icon_label.setPixmap(icon_pixmap("monitor", ACCENT_2, 16))
+        remember_icon(icon_label, "monitor", ACCENT_2, 16)
         layout.addWidget(icon_label)
         text = QLabel(f"{device.get('name', '')}  ·  {device.get('ip', '')}:{device.get('port', '')}", row)
         text.setStyleSheet(f"color: {TEXT}; font-size: 12px;")
@@ -469,7 +472,9 @@ class LinkPage(BasePage):
         top = QHBoxLayout()
         icon_name = "upload" if transfer.direction == "send" else "download"
         icon_label = QLabel(row)
-        icon_label.setPixmap(icon_pixmap(icon_name, ACCENT if transfer.direction == "send" else ACCENT_2, 16))
+        transfer_color = ACCENT if transfer.direction == "send" else ACCENT_2
+        icon_label.setPixmap(icon_pixmap(icon_name, transfer_color, 16))
+        remember_icon(icon_label, icon_name, transfer_color, 16)
         top.addWidget(icon_label)
         name_label = QLabel(transfer.name, row)
         name_label.setStyleSheet(f"color: {TEXT}; font-size: 12px; font-weight: 600;")

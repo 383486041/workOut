@@ -22,6 +22,7 @@ from app.i18n import set_language, tr  # noqa: E402
 from app.link.manager import LinkManager  # noqa: E402
 from app.scheduler import ReminderScheduler  # noqa: E402
 from app.single_instance import SingleInstance  # noqa: E402
+from app.ui import theme as theme_mod  # noqa: E402
 from app.ui.assets import create_app_icon  # noqa: E402
 from app.ui.components import ToastManager  # noqa: E402
 from app.ui.health_cards import SitCard, WaterCard  # noqa: E402
@@ -57,7 +58,9 @@ class WorkOutApp:
         set_language(str(self.config.get("system.language") or "zh_CN"))
         from app.ui.skins import skin as get_skin
 
-        self.app.setStyleSheet(build_qss(get_skin(self.config.get("appearance.skin"))))
+        self._skin = get_skin(self.config.get("appearance.skin"))
+        theme_mod.apply_skin(self._skin)
+        self.app.setStyleSheet(build_qss(self._skin))
 
         self.toasts = ToastManager()
         self.scheduler = ReminderScheduler(self.config)
@@ -193,7 +196,14 @@ class WorkOutApp:
             from app.ui.skins import skin as get_skin
 
             skin_key = self.config.get("appearance.skin")
-            self.app.setStyleSheet(build_qss(get_skin(skin_key)))
+            skin_obj = get_skin(skin_key)
+            mapping = theme_mod.apply_skin(skin_obj)
+            self._skin = skin_obj
+            self.app.setStyleSheet(build_qss(skin_obj))
+            for root in (self.window, *self.app.topLevelWidgets()):
+                theme_mod.restyle_widgets(root, mapping)
+            self.widget.apply_config()
+            self.widget.refresh()
             self.sit_card.apply_skin(skin_key)
             self.water_card.apply_skin(skin_key)
         if key.startswith("system.language") or key == "*":

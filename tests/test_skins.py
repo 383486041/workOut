@@ -237,3 +237,39 @@ def test_confetti_outline(ctx):
     assert overlay._pieces
     assert not overlay.grab().isNull()
     overlay.clear()
+
+
+def test_apply_skin_rebinds_imported_constants():
+    """皮肤切换后，已导入到各模块的色板常量也要同步更新。"""
+    from app.ui import theme as theme_mod
+    from app.ui.pages import dashboard
+
+    try:
+        theme_mod.apply_skin(REIMU)
+        assert dashboard.TEXT == REIMU.text
+        assert dashboard.TEXT_DIM == REIMU.text_dim
+        assert theme_mod.ACCENT == REIMU.accent
+    finally:
+        theme_mod.apply_skin(GLASS)
+    assert dashboard.TEXT == GLASS.text
+
+
+def test_restyle_widgets_rewrites_stylesheet_and_icon(ctx):
+    """内联样式表与图标颜色应随皮肤即时重写。"""
+    from PyQt6.QtWidgets import QLabel
+
+    from app.ui import theme as theme_mod
+    from app.ui.components import remember_icon
+
+    try:
+        theme_mod.apply_skin(GLASS)
+        label = QLabel("下班啦")
+        label.setStyleSheet(f"color: {theme_mod.TEXT_DIM}; font-size: 13px;")
+        remember_icon(label, "bell", theme_mod.TEXT_DIM, 16)
+
+        mapping = theme_mod.apply_skin(REIMU)
+        theme_mod.restyle_widgets(label, mapping)
+        assert REIMU.text_dim in label.styleSheet()
+        assert label.property("icon_color") == REIMU.text_dim
+    finally:
+        theme_mod.apply_skin(GLASS)
